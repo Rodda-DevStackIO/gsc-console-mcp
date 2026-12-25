@@ -5,7 +5,7 @@ calls; write tools use dry_run=true (no modifications). Reports which of the
 10 Google API endpoints are exercised and whether any are missed.
 
 Run:
-    $env:GSC_CREDENTIALS_PATH = "C:\\Users\\Vinod\\.config\\gsc\\devstackio-seo-analytics-a7471239d860.json"
+    $env:GSC_CREDENTIALS_PATH = "C:\\path\\to\\your-service-account.json"
     uv run python tests/live_verify.py
 """
 
@@ -21,7 +21,7 @@ from pathlib import Path
 creds_path = os.environ.get("GSC_CREDENTIALS_PATH", "")
 if not creds_path:
     print("ERROR: GSC_CREDENTIALS_PATH environment variable not set")
-    print('Set it like: $env:GSC_CREDENTIALS_PATH = "C:\\Users\\Vinod\\.config\\gsc\\devstackio-seo-analytics-a7471239d860.json"')
+    print('Set it like: $env:GSC_CREDENTIALS_PATH = "C:\\path\\to\\your-service-account.json"')
     sys.exit(1)
 CREDENTIALS = Path(creds_path)
 if not CREDENTIALS.exists():
