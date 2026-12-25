@@ -7,8 +7,10 @@ dist/
 .venv/
 venv/
 
-# Tooling
+# Rust
 /target/
+
+# Tooling
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
@@ -18,8 +20,27 @@ htmlcov/
 # Secrets & local config — never commit
 .env
 .env.*
+.env.local
+.env.*.local
 *service-account*.json
 *credentials*.json
+*-seo-analytics-*.json
+
+# OS
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# IDE
+.vscode/
+.idea/
+*.code-workspace
 
 # Agent workspaces
 .superpowers/
+
+# Benchmarks and local test artifacts
+.benchmarks/
+*.prof
