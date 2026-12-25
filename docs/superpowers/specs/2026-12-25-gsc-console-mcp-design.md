@@ -1,7 +1,14 @@
-# gsc-console-mcp — design
+# gsc-console-mcp — design (Python v1, superseded)
 
-**Size:** project. **Status:** draft for owner approval.
+**Size:** project. **Status:** superseded by Rust migration — see
+`docs/superpowers/specs/2026-12-25-rust-migration-design.md`.
 **Home:** `./gsc-console-mcp/` in the `searchconsole` workspace.
+
+> This document describes the original Python implementation. The project
+> was migrated to Rust in December 2026 (branch `rust-migration`, commit
+> `2aa1bb0`). The Python reference is preserved on the `python-reference`
+> branch at commit `c1670d3`. This spec remains as historical context;
+> the authoritative design is the Rust migration spec.
 
 ## Intent and why
 

@@ -1,6 +1,13 @@
-# gsc-console-mcp Implementation Plan
+# gsc-console-mcp Implementation Plan (Python v1, superseded)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Status:** superseded by Rust migration — see
+`docs/superpowers/plans/2026-12-25-rust-migration.md`.
+The project was migrated to Rust in December 2026 (branch
+`rust-migration`, commit `2aa1bb0`). The Python reference is preserved
+on the `python-reference` branch at commit `c1670d3`. This plan remains
+as historical context; the authoritative plan is the Rust migration plan.
 
 **Goal:** Build our own stdio MCP server in `./gsc-console-mcp` exposing Google Search Console's 10 API methods faithfully (full parameters), plus two clearly-labelled helpers (paginated analytics, batch inspection), authenticating with the owner's existing service-account key.
 

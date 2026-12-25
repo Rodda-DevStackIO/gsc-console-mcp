@@ -31,20 +31,23 @@ Initial public release.
 - 401 token-expiry recovery (forced refresh + single retry), bounded
   retries on 429/5xx, quota-honest error messages (2,000
   inspections/day).
-- 71 tests (no network, no credentials): mocked-transport client
+- 67 tests (no network, no credentials): mocked-transport client
   tests, pagination/cancellation seams, and in-memory JSON-RPC round
   trips verifying gates, `isError` semantics, annotations and schemas.
-- CI (GitHub Actions): test matrix Ubuntu + Windows × Python
-  3.11–3.13, plus `uv build` + `twine check`.
-- `scripts/live_smoke.py`: strictly read-only live verification.
+- CI (GitHub Actions): `cargo test --locked`, `cargo clippy --locked
+  --all-targets -- -D warnings`, `cargo fmt --check` on Ubuntu + Windows.
+- `scripts/live_smoke.py`: strictly read-only live verification (Python
+  reference retained on `python-reference` branch).
 - Docs: README with per-client setup (Claude Desktop/Code, Cursor,
   Codex CLI, OpenCode, Windsurf/VS Code), SECURITY.md, CONTRIBUTING.md,
   design spec and implementation plan under `docs/superpowers/`.
 - Community files: CODE_OF_CONDUCT.md (Contributor Covenant 2.1),
   CODEOWNERS, issue templates (bug report / feature request forms),
   pull request template, .editorconfig.
-- Automation: Dependabot (pip + github-actions, weekly), release
-  workflow (builds and attaches wheel/sdist to GitHub Releases on
-  `v*` tags, runs the test suite first), CodeQL scanning workflow.
+- Automation: Dependabot (cargo, weekly), release
+  workflow (builds and attaches standalone x64/arm64 binaries for
+  Windows, Linux, macOS to GitHub Releases on `v*` tags, runs the test
+  suite first). Note: GitHub CodeQL does not yet support Rust, so no
+  code-scanning workflow is configured.
 
 [0.1.0]: https://github.com/Rodda-DevStackIO/gsc-console-mcp/releases/tag/v0.1.0
