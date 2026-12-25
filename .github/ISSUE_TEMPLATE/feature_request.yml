@@ -1,0 +1,38 @@
+name: Feature request
+description: Suggest an idea for this project
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ground rule (see CONTRIBUTING.md): **one tool = one real Google Search Console API method.**
+        Crawl Stats, Links, Core Web Vitals and the aggregated Page Indexing report are *not*
+        available through Google's public API — requests for those will be closed with a pointer
+        to the Search Console UI.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do that the server does not support?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: input
+    id: api-method
+    attributes:
+      label: Relevant Google API method
+      description: The searchAnalytics / sitemaps / sites / urlInspection method or docs page this would use.
+      placeholder: "e.g. sitemaps.list with sitemapIndex, or https://developers.google.com/webmaster-tools/..."
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I verified this maps to a real Google Search Console API endpoint
+          required: true

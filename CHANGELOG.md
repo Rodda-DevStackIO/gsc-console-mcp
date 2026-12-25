@@ -40,5 +40,11 @@ Initial public release.
 - Docs: README with per-client setup (Claude Desktop/Code, Cursor,
   Codex CLI, OpenCode, Windsurf/VS Code), SECURITY.md, CONTRIBUTING.md,
   design spec and implementation plan under `docs/superpowers/`.
+- Community files: CODE_OF_CONDUCT.md (Contributor Covenant 2.1),
+  CODEOWNERS, issue templates (bug report / feature request forms),
+  pull request template, .editorconfig.
+- Automation: Dependabot (pip + github-actions, weekly), release
+  workflow (builds and attaches wheel/sdist to GitHub Releases on
+  `v*` tags, runs the test suite first), CodeQL scanning workflow.
 
 [0.1.0]: https://github.com/roddavinod99/gsc-console-mcp/releases/tag/v0.1.0

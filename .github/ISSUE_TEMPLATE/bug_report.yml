@@ -1,0 +1,58 @@
+name: Bug report
+description: Report something that is not working
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug!
+        **Redact any credentials, service-account keys, or sensitive property data before posting.**
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: >
+        Clear description of the bug. If a tool returned an error, paste the full
+        isError result text — it usually names the input, gate, or approval step involved.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Called tool ...
+        2. With arguments ...
+        3. Saw error ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client
+      placeholder: "Claude Desktop / Claude Code / Cursor / Codex CLI / OpenCode / Windsurf / VS Code / other"
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: "server version (run doctor), Python version, OS"
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I have redacted all credentials, keys, and sensitive data
+          required: true
+        - label: This is not a security vulnerability (if it is, use the Security advisory link above instead)
+          required: true
