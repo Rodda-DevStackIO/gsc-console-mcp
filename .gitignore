@@ -42,5 +42,6 @@ Thumbs.db
 .superpowers/
 
 # Benchmarks and local test artifacts
+/docs/extra/deploylogs/
 .benchmarks/
 *.prof

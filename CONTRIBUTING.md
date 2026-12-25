@@ -56,3 +56,14 @@ cargo fmt --check
 
 By contributing you agree your contributions are licensed under the
 project's [MIT License](LICENSE).
+
+## Rehearse a release locally
+
+Put the five unarchived binaries under their README asset names in
+`target/rehearsal/`. With Python 3, PyYAML, Bash, `file` and GNU `sha256sum`
+available, run `python tests/release_sandbox.py target/rehearsal` from the
+repository root. On Windows, set `BASH_EXE` to the Git Bash executable.
+Use a trusted checkout: this runs the workflow's packaging and validation
+shell commands in a temporary directory. It checks missing, empty and
+mislabelled binaries and compares the checksums against the inputs.
+It does not run GitHub Actions, build the inputs or publish a release.

@@ -6,7 +6,11 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -17,7 +21,7 @@ jobs:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             artifact-name: gsc-console-mcp-linux-x64
-          - os: ubuntu-latest
+          - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
             artifact-name: gsc-console-mcp-linux-arm64
           - os: windows-latest
@@ -41,12 +45,6 @@ jobs:
           toolchain: stable
           targets: ${{ matrix.target }}
 
-      - name: Install linker dependencies (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-aarch64-linux-gnu
-
       - name: Build release
         run: cargo build --release --locked --target ${{ matrix.target }}
 
@@ -64,20 +62,45 @@ jobs:
         with:
           name: ${{ matrix.artifact-name }}
           path: ${{ matrix.artifact-name }}
+          if-no-files-found: error
 
   release:
     needs: build
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-
       - name: Download all artifacts
         uses: actions/download-artifact@v8
         with:
           path: dist
+          pattern: gsc-console-mcp-*
+          merge-multiple: true
+
+      - name: Verify release assets
+        shell: bash
+        run: |
+          cd dist
+          check() {
+            local path="gsc-console-mcp-$1"
+            if [[ ! -s "$path" || ! -f "$path" ]] || ! file -b "$path" | grep -E "$2"; then
+              echo "Missing, empty or incorrect binary: $path" >&2
+              exit 1
+            fi
+          }
+          check linux-x64 'ELF 64-bit.*x86-64'
+          check linux-arm64 'ELF 64-bit.*aarch64'
+          check windows-x64.exe 'PE32\+.*x86-64'
+          check macos-x64 'Mach-O 64-bit x86_64 executable'
+          check macos-arm64 'Mach-O 64-bit arm64 executable'
+          assets=(gsc-console-mcp-*)
+          [[ ${#assets[@]} -eq 5 ]]
+          sha256sum --binary "${assets[@]}" > SHA256SUMS
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/*
-          generate_release_notes: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            dist/gsc-console-mcp-* dist/SHA256SUMS

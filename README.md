@@ -57,6 +57,12 @@ Download the latest binary from
 | macOS x64 | `gsc-console-mcp-macos-x64` |
 | macOS ARM64 | `gsc-console-mcp-macos-arm64` |
 
+Download `SHA256SUMS` from the same release and compare the checksum for
+your file. On Linux use `sha256sum FILE`, on macOS `shasum -a 256 FILE`,
+or in PowerShell `Get-FileHash FILE -Algorithm SHA256`. Replace `FILE` with
+the downloaded filename. On Linux and macOS, run `chmod +x FILE` before
+configuring the MCP client.
+
 Or build from source:
 
 ```bash
