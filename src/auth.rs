@@ -110,18 +110,23 @@ impl TokenSource for ServiceAccount {
 pub(crate) struct Cache(Mutex<Option<Arc<Token>>>);
 
 impl Cache {
-    pub async fn get(
-        &self,
-        source: &dyn TokenSource,
-        scope: Scope,
-        rejected: Option<&Arc<Token>>,
-    ) -> Result<Arc<Token>, Error> {
+    pub async fn invalidate(&self, rejected: &Arc<Token>) {
+        let mut slot = self.0.lock().await;
+        // A delayed 401 must not evict another request's fresh token.
+        if slot
+            .as_ref()
+            .is_some_and(|token| Arc::ptr_eq(token, rejected))
+        {
+            *slot = None;
+        }
+    }
+
+    pub async fn get(&self, source: &dyn TokenSource, scope: Scope) -> Result<Arc<Token>, Error> {
         // Lock only this scope, never the API call. Dropping a waiter or mint
         // future on cancellation cannot leave a detached cache updater.
         let mut slot = self.0.lock().await;
         if let Some(token) = slot.as_ref()
             && token.expires > Instant::now() + Duration::from_secs(60)
-            && !rejected.is_some_and(|old| Arc::ptr_eq(old, token))
         {
             return Ok(token.clone());
         }

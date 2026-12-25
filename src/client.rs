@@ -177,9 +177,7 @@ impl Client {
         let mut rejected = None;
         let mut retries = 0;
         loop {
-            let token = cache
-                .get(self.source.as_ref(), scope, rejected.as_ref())
-                .await?;
+            let token = cache.get(self.source.as_ref(), scope).await?;
             let request = builder
                 .try_clone()
                 .ok_or(Error::InvalidRequest)?
@@ -187,9 +185,12 @@ impl Client {
                 .build()
                 .map_err(|_| Error::InvalidRequest)?;
             let Response { status, mut body } = transport.send(request).await?;
-            if status == 401 && rejected.is_none() {
-                rejected = Some(token);
-                continue;
+            if status == 401 {
+                cache.invalidate(&token).await;
+                if rejected.is_none() {
+                    rejected = Some(token);
+                    continue;
+                }
             }
             if (status == 429 || (500..600).contains(&status)) && retries < 3 {
                 tokio::time::sleep(Duration::from_millis(500 << retries)).await;

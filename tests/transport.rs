@@ -262,6 +262,22 @@ async fn shared_refresh_and_expiry() {
     }
 }
 
+#[tokio::test(start_paused = true)]
+async fn second_401_evicts_replacement_without_another_replay() {
+    let (client, script) = setup(Script::default(), &[(401, ""), (401, ""), (200, "{}")]);
+    assert!(matches!(
+        client.list_sites().await,
+        Err(Error::Api { status: 401, .. })
+    ));
+    assert_eq!(script.sent.lock().unwrap().len(), 2);
+    assert_eq!(script.scopes.lock().unwrap().len(), 2);
+
+    client.list_sites().await.unwrap();
+    let sent = script.sent.lock().unwrap();
+    assert_eq!(sent.len(), 3);
+    assert_eq!(sent[2].headers()["authorization"], "Bearer opaque-3");
+}
+
 // test_cancelled_waiters_do_not_retry_failed_refresh
 #[tokio::test(start_paused = true)]
 async fn cancellation_drops_waiters() {
