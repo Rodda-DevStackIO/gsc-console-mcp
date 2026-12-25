@@ -5,7 +5,8 @@ description = "Google Search Console MCP server — endpoint-faithful tools over
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [{ name = "Vinod Kumar Rodda" }]
+authors = [{ name = "Rodda Vinod Kumar" }]
+maintainers = [{ name = "Rodda Vinod Kumar", url = "https://www.devstackio.com" }]
 keywords = ["mcp", "model-context-protocol", "google-search-console", "seo", "gsc", "claude", "cursor", "codex", "ai-agents"]
 classifiers = [
     "Development Status :: 4 - Beta",

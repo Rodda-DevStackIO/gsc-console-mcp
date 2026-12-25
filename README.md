@@ -271,4 +271,4 @@ Design spec and implementation plan live in `docs/superpowers/`.
 
 ## License
 
-[MIT](LICENSE) © 2026 Vinod Kumar Rodda
+[MIT](LICENSE) © 2026 [Rodda Vinod Kumar](https://www.devstackio.com)
