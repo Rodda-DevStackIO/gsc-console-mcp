@@ -21,9 +21,11 @@ expected = {
     "x86_64-unknown-linux-gnu": "gsc-console-mcp-linux-x64",
     "aarch64-unknown-linux-gnu": "gsc-console-mcp-linux-arm64",
     "x86_64-pc-windows-msvc": "gsc-console-mcp-windows-x64.exe",
+    "x86_64-apple-darwin": "gsc-console-mcp-macos-x64",
+    "aarch64-apple-darwin": "gsc-console-mcp-macos-arm64",
 }
 if len(matrix) != len(expected) or {m["target"]: m["artifact-name"] for m in matrix} != expected:
-    errors.append("Expected only Linux x64, Linux ARM64 and Windows x64")
+    errors.append("Expected Linux and macOS on x64 and ARM64, plus Windows x64")
 if not any(m["target"] == "aarch64-unknown-linux-gnu" and
            m["os"] == "ubuntu-24.04-arm" for m in matrix):
     errors.append("Linux ARM64 needs a native runner")

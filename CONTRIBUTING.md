@@ -59,7 +59,7 @@ project's [MIT License](LICENSE).
 
 ## Rehearse a release locally
 
-Put the three unarchived binaries under their README asset names in
+Put the five unarchived binaries under their README asset names in
 `target/rehearsal/`. With Python 3, PyYAML, Bash, `file` and GNU `sha256sum`
 available, run `python tests/release_sandbox.py target/rehearsal` from the
 repository root. On Windows, set `BASH_EXE` to the Git Bash executable.

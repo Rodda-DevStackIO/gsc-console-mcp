@@ -27,6 +27,12 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             artifact-name: gsc-console-mcp-windows-x64.exe
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            artifact-name: gsc-console-mcp-macos-x64
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            artifact-name: gsc-console-mcp-macos-arm64
 
     runs-on: ${{ matrix.os }}
 
@@ -85,8 +91,10 @@ jobs:
           check linux-x64 'ELF 64-bit.*x86-64'
           check linux-arm64 'ELF 64-bit.*aarch64'
           check windows-x64.exe 'PE32\+.*x86-64'
+          check macos-x64 'Mach-O 64-bit x86_64 executable'
+          check macos-arm64 'Mach-O 64-bit arm64 executable'
           assets=(gsc-console-mcp-*)
-          [[ ${#assets[@]} -eq 3 ]]
+          [[ ${#assets[@]} -eq 5 ]]
           sha256sum --binary "${assets[@]}" > SHA256SUMS
 
       - name: Create GitHub Release
