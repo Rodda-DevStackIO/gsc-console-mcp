@@ -1,7 +1,24 @@
-.superpowers/
+# Python
 __pycache__/
-*.pyc
-.pytest_cache/
+*.py[cod]
+*.egg-info/
+build/
+dist/
 .venv/
-ultra lock file: 
+venv/
 
+# Tooling
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets & local config — never commit
+.env
+.env.*
+*service-account*.json
+*credentials*.json
+
+# Agent workspaces
+.superpowers/

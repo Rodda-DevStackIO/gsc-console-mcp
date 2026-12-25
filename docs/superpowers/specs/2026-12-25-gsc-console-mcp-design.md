@@ -9,7 +9,7 @@ Build our own Google Search Console MCP server, modelled **1:1 on the
 endpoints Google actually exposes**, instead of wrapping another server's
 tool opinions. The owner already runs a 23-tool community server
 (`mcp-search-console` via `uvx`) and holds a service-account key
-(`devstackio-indexing-api@…`, Owner on `sc-domain:devstackio.com`), so
+(an Owner-level service account on the target domain property), so
 the new server reuses that authentication pattern: no browser OAuth
 needed for day-to-day use.
 

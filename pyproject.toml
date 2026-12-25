@@ -1,14 +1,34 @@
 [project]
 name = "gsc-console-mcp"
 version = "0.1.0"
-description = "Google Search Console MCP server — endpoint-faithful tools over the public GSC API"
+description = "Google Search Console MCP server — endpoint-faithful tools over the public GSC API, with two-gate write permissions"
+readme = "README.md"
 requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Vinod Kumar Rodda" }]
+keywords = ["mcp", "model-context-protocol", "google-search-console", "seo", "gsc", "claude", "cursor", "codex", "ai-agents"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Internet :: WWW/HTTP",
+    "Typing :: Typed",
+]
 dependencies = [
-    "mcp>=1.2",
+    "mcp>=2.4",
     "google-auth>=2.30",
     "httpx>=0.27",
-    "requests>=2.34.2",
+    "requests>=2.31",
 ]
+
+[project.urls]
+Homepage = "https://github.com/roddavinod99/gsc-console-mcp"
+Repository = "https://github.com/roddavinod99/gsc-console-mcp"
+Issues = "https://github.com/roddavinod99/gsc-console-mcp/issues"
 
 [project.scripts]
 gsc-console-mcp = "gsc_console_mcp.server:main"
