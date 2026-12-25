@@ -6,7 +6,7 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [0.1.1] — 2026-12-25
 
-- Build Linux ARM64 on a native runner and verify five executable formats before publishing SHA256SUMS.
+- Ship Linux x64, Linux ARM64 and Windows x64 binaries with SHA256SUMS. Linux ARM64 builds on a native runner.
 - Add a local packaging rehearsal, quick start, SEO examples and API coverage table.
 - Add weekly Cargo updates, a setup issue template and draft MCP Registry metadata.
 

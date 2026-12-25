@@ -1,9 +1,9 @@
 # gsc-console-mcp
 
-[![Release workflow](https://github.com/Rodda-DevStackIO/gsc-console-mcp/actions/workflows/release.yml/badge.svg?event=push)](https://github.com/Rodda-DevStackIO/gsc-console-mcp/actions/workflows/release.yml)
+[![Release date](https://img.shields.io/github/release-date/Rodda-DevStackIO/gsc-console-mcp)](https://github.com/Rodda-DevStackIO/gsc-console-mcp/releases)
 [![Latest version](https://img.shields.io/github/v/release/Rodda-DevStackIO/gsc-console-mcp)](https://github.com/Rodda-DevStackIO/gsc-console-mcp/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Rodda-DevStackIO/gsc-console-mcp/total)](https://github.com/Rodda-DevStackIO/gsc-console-mcp/releases)
-[![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-blue)](#install)
+[![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-blue)](#install)
 [![CI](https://github.com/Rodda-DevStackIO/gsc-console-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Rodda-DevStackIO/gsc-console-mcp/actions/workflows/ci.yml)
 [![Rust](https://img.shields.io/badge/rust-1.99+-blue)](Cargo.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -74,13 +74,11 @@ Download the latest binary from
 | Linux x64 | `gsc-console-mcp-linux-x64` |
 | Linux ARM64 | `gsc-console-mcp-linux-arm64` |
 | Windows x64 | `gsc-console-mcp-windows-x64.exe` |
-| macOS x64 | `gsc-console-mcp-macos-x64` |
-| macOS ARM64 | `gsc-console-mcp-macos-arm64` |
 
 Download `SHA256SUMS` from the same release and compare the checksum for
-your file. On Linux use `sha256sum FILE`, on macOS `shasum -a 256 FILE`,
-or in PowerShell `Get-FileHash FILE -Algorithm SHA256`. Replace `FILE` with
-the downloaded filename. On Linux and macOS, run `chmod +x FILE` before
+your file. On Linux use `sha256sum FILE` or in PowerShell use
+`Get-FileHash FILE -Algorithm SHA256`. Replace `FILE` with
+the downloaded filename. On Linux, run `chmod +x FILE` before
 configuring the MCP client.
 
 Or build from source:
