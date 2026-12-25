@@ -47,4 +47,4 @@ Initial public release.
   workflow (builds and attaches wheel/sdist to GitHub Releases on
   `v*` tags, runs the test suite first), CodeQL scanning workflow.
 
-[0.1.0]: https://github.com/roddavinod99/gsc-console-mcp/releases/tag/v0.1.0
+[0.1.0]: https://github.com/Rodda-DevStackIO/gsc-console-mcp/releases/tag/v0.1.0

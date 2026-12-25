@@ -27,9 +27,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/roddavinod99/gsc-console-mcp"
-Repository = "https://github.com/roddavinod99/gsc-console-mcp"
-Issues = "https://github.com/roddavinod99/gsc-console-mcp/issues"
+Homepage = "https://github.com/Rodda-DevStackIO/gsc-console-mcp"
+Repository = "https://github.com/Rodda-DevStackIO/gsc-console-mcp"
+Issues = "https://github.com/Rodda-DevStackIO/gsc-console-mcp/issues"
 
 [project.scripts]
 gsc-console-mcp = "gsc_console_mcp.server:main"

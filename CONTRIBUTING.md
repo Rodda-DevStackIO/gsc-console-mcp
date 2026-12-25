@@ -22,7 +22,7 @@ second. Read the design spec before proposing changes:
 ## Dev setup
 
 ```bash
-git clone https://github.com/roddavinod99/gsc-console-mcp.git
+git clone https://github.com/Rodda-DevStackIO/gsc-console-mcp.git
 cd gsc-console-mcp
 uv sync
 uv run pytest        # 71 tests — no network, no credentials

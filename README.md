@@ -1,6 +1,6 @@
 # gsc-console-mcp
 
-[![CI](https://github.com/roddavinod99/gsc-console-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/roddavinod99/gsc-console-mcp/actions/workflows/ci.yml)
+[![CI](https://github.com/Rodda-DevStackIO/gsc-console-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Rodda-DevStackIO/gsc-console-mcp/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![MCP](https://img.shields.io/badge/MCP-stdio-green)](https://modelcontextprotocol.io)
@@ -45,7 +45,7 @@ Requires [Python 3.11+](https://www.python.org) and
 [`uv`](https://docs.astral.sh/uv/) (recommended) or pip.
 
 ```bash
-git clone https://github.com/roddavinod99/gsc-console-mcp.git
+git clone https://github.com/Rodda-DevStackIO/gsc-console-mcp.git
 cd gsc-console-mcp
 uv sync                 # or: pip install -e .
 ```
