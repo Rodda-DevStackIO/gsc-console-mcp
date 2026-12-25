@@ -1,7 +1,7 @@
 # gsc-console-mcp
 
 [![CI](https://github.com/Rodda-DevStackIO/gsc-console-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Rodda-DevStackIO/gsc-console-mcp/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
+[![Rust](https://img.shields.io/badge/rust-1.99+-blue)](Cargo.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![MCP](https://img.shields.io/badge/MCP-stdio-green)](https://modelcontextprotocol.io)
 
@@ -32,22 +32,38 @@ with a client configured to request human approval for each write.
   operator's capability flag; every real write *also* requires
   `confirm=true`, which the agent may only pass **after asking you**.
   See [Permission model](#permission-model).
-- **MCP-spec compliant** (protocol 2026-07-28): ToolAnnotations on
+- **MCP-spec compliant** (protocol 2025-11-25): ToolAnnotations on
   every tool, `outputSchema` + `structuredContent`, tool-execution
   errors as `isError:true` results with actionable text, stdio purity,
   progress notifications and cancellation for long-running tools.
-- **Boring and testable.** Pure `httpx` REST client, no heavyweight
-  Google SDK, 71 tests that need no network and no credentials.
+- **Lightweight and fast.** Built in Rust with [`rmcp`](https://crates.io/crates/rmcp),
+  [`reqwest`](https://crates.io/crates/reqwest) and [`yup-oauth2`](https://crates.io/crates/yup-oauth2).
+  No Python interpreter, no `uv`, no heavyweight Google SDK. Standalone
+  executable — download and run. 67 tests that need no network and no
+  credentials.
+- **Measured advantage over the Python prototype:** 77.5% faster cold
+  startup (0.53s vs 2.37s) and 76% less idle memory (19 MB vs 80 MB).
 
 ## Install
 
-Requires [Python 3.11+](https://www.python.org) and
-[`uv`](https://docs.astral.sh/uv/) (recommended) or pip.
+Download the latest binary from
+[GitHub Releases](https://github.com/Rodda-DevStackIO/gsc-console-mcp/releases):
+
+| Platform | Asset |
+|---|---|
+| Linux x64 | `gsc-console-mcp-linux-x64` |
+| Linux ARM64 | `gsc-console-mcp-linux-arm64` |
+| Windows x64 | `gsc-console-mcp-windows-x64.exe` |
+| macOS x64 | `gsc-console-mcp-macos-x64` |
+| macOS ARM64 | `gsc-console-mcp-macos-arm64` |
+
+Or build from source:
 
 ```bash
 git clone https://github.com/Rodda-DevStackIO/gsc-console-mcp.git
 cd gsc-console-mcp
-uv sync                 # or: pip install -e .
+cargo build --release --locked
+# binary: target/release/gsc-console-mcp
 ```
 
 ### 1. Create a service account
@@ -68,7 +84,7 @@ No browser sign-in is ever needed — the key authenticates directly.
 
 All examples assume:
 
-- server directory: `/path/to/gsc-console-mcp`
+- server binary: `/path/to/gsc-console-mcp` (or `.exe` on Windows)
 - key file: `/path/to/service-account.json`
 
 #### Claude Desktop / Claude Code (`claude_desktop_config.json` or `claude mcp add`)
@@ -77,8 +93,7 @@ All examples assume:
 {
   "mcpServers": {
     "gsc": {
-      "command": "uv",
-      "args": ["--directory", "/path/to/gsc-console-mcp", "run", "gsc-console-mcp"],
+      "command": "/path/to/gsc-console-mcp",
       "env": {
         "GSC_CREDENTIALS_PATH": "/path/to/service-account.json",
         "GSC_ALLOW_WRITE": "false",
@@ -94,7 +109,7 @@ Claude Code one-liner:
 ```bash
 claude mcp add gsc -e GSC_CREDENTIALS_PATH=/path/to/service-account.json \
   -e GSC_ALLOW_WRITE=false -e GSC_ALLOW_DESTRUCTIVE=false \
-  -- uv --directory /path/to/gsc-console-mcp run gsc-console-mcp
+  -- /path/to/gsc-console-mcp
 ```
 
 #### Cursor (`~/.cursor/mcp.json` or project `.cursor/mcp.json`)
@@ -103,8 +118,7 @@ claude mcp add gsc -e GSC_CREDENTIALS_PATH=/path/to/service-account.json \
 {
   "mcpServers": {
     "gsc": {
-      "command": "uv",
-      "args": ["--directory", "/path/to/gsc-console-mcp", "run", "gsc-console-mcp"],
+      "command": "/path/to/gsc-console-mcp",
       "env": {
         "GSC_CREDENTIALS_PATH": "/path/to/service-account.json",
         "GSC_ALLOW_WRITE": "false",
@@ -119,8 +133,7 @@ claude mcp add gsc -e GSC_CREDENTIALS_PATH=/path/to/service-account.json \
 
 ```toml
 [mcp_servers.gsc]
-command = "uv"
-args = ["--directory", "/path/to/gsc-console-mcp", "run", "gsc-console-mcp"]
+command = "/path/to/gsc-console-mcp"
 
 [mcp_servers.gsc.env]
 GSC_CREDENTIALS_PATH = "/path/to/service-account.json"
@@ -136,7 +149,7 @@ GSC_ALLOW_DESTRUCTIVE = "false"
     "servers": {
       "gsc": {
         "type": "local",
-        "command": ["uv", "--directory", "/path/to/gsc-console-mcp", "run", "gsc-console-mcp"],
+        "command": ["/path/to/gsc-console-mcp"],
         "environment": {
           "GSC_CREDENTIALS_PATH": "/path/to/service-account.json",
           "GSC_ALLOW_WRITE": "false",
@@ -150,10 +163,11 @@ GSC_ALLOW_DESTRUCTIVE = "false"
 
 #### Windsurf / VS Code / any `mcpServers`-style client
 
-Same shape as Claude Desktop: `command` + `args` + `env`.
+Same shape as Claude Desktop: `command` + `env`.
 
 Windows note: use forward slashes or escaped backslashes in JSON
-paths; `uv` must be on `PATH` (check with `where uv` / `which uv`).
+paths; the binary must be on `PATH` or referenced by full path
+(check with `where gsc-console-mcp` / `which gsc-console-mcp`).
 
 ## Tools (14)
 
@@ -228,35 +242,36 @@ Values `1`/`true` (case-insensitive) count as enabled.
 ## Development
 
 ```bash
-uv sync                 # install deps + dev group
-uv run pytest           # 71 tests — no network, no credentials needed
+cargo fmt --check        # formatting
+cargo clippy --locked --all-targets -- -D warnings  # lints
+cargo test --locked      # 67 tests — no network, no credentials needed
+cargo build --release --locked  # standalone binary
 ```
 
-Tests use `httpx.MockTransport` and in-memory MCP client/server
+Tests use `reqwest` mock transports and in-memory MCP client/server
 streams, including full JSON-RPC round trips that verify
 `isError` semantics, write gates, URL encoding, pagination and batch
-concurrency. Two optional live scripts (need a real key; both are
-read-only — the dry-run one never executes a real write):
-
-```powershell
-$env:GSC_CREDENTIALS_PATH = "C:\path\to\key.json"
-uv run python scripts/live_smoke.py      # quick read-only API checks
-uv run python scripts/dry_run_test.py    # full stdio handshake + gate matrix
-```
+concurrency.
 
 Layout:
 
 ```
-src/gsc_console_mcp/
-  auth.py             service-account loading + write gates + confirm gate
-  client.py           httpx REST client — one method per API endpoint
-  mcp_errors.py       tool-boundary error conversion (isError semantics)
-  tools_sites.py      sites.list/get/add/delete
-  tools_sitemaps.py   sitemaps.list/get/submit/delete
-  tools_analytics.py  searchanalytics.query + pagination helper
-  tools_inspection.py urlInspection + bounded batch helper
-  tools_registry.py   analytics/inspection/local tool registration
-  server.py           MCPServer wiring; create_server() / main()
+src/
+  auth.rs          service-account loading + write gates + confirm gate
+  client.rs        reqwest REST client — one method per API endpoint
+  server.rs        MCP server wiring; all 14 tool handlers
+  analytics.rs     searchanalytics.query + pagination helper
+  inspection.rs    urlInspection + bounded batch helper
+  validation.rs    shared input checks (site URLs, dates, feedpaths)
+  schemas.rs       MCP tool input/output JSON schemas
+  lib.rs           crate root; Progress trait
+  main.rs          stdio entrypoint
+tests/
+  transport.rs     auth, refresh, retries, cancellation
+  analytics.rs     pagination, cancellation, partial results
+  inspection.rs    bounds, malformed URLs, batch concurrency
+  sites_sitemaps.rs write gates, dry-run previews, encoding
+  bait.rs          adversarial inputs (24 tests)
 ```
 
 Design spec and implementation plan live in `docs/superpowers/`.

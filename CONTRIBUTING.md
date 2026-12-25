@@ -24,18 +24,20 @@ second. Read the design spec before proposing changes:
 ```bash
 git clone https://github.com/Rodda-DevStackIO/gsc-console-mcp.git
 cd gsc-console-mcp
-uv sync
-uv run pytest        # 71 tests — no network, no credentials
+cargo test --locked      # 67 tests — no network, no credentials
+cargo clippy --locked --all-targets -- -D warnings
+cargo fmt --check
 ```
 
 ## Workflow
 
 - Branch from `main`; one logical change per PR.
 - **TDD**: every behavior change starts with a failing test. The suite
-  uses `httpx.MockTransport` and in-memory MCP streams — keep it that
-  way; CI has no Google credentials.
+  uses `reqwest` mock transports and in-memory MCP streams — keep it
+  that way; CI has no Google credentials.
 - Live verification (optional, needs a real service-account key):
-  `scripts/live_smoke.py` is strictly read-only.
+  use `scripts/live_smoke.py` (Python, strictly read-only) with the
+  Python reference on the `python-reference` branch.
 - Update `CHANGELOG.md` and the README tool table when tool surface
   changes.
 - Commit messages: `feat:` / `fix:` / `docs:` / `test:` prefixes.
@@ -47,7 +49,8 @@ uv run pytest        # 71 tests — no network, no credentials
 - Error messages a model can act on: name the bad input, the expected
   form, or the env var / approval step that unblocks it.
 - No new dependencies without justification — the current set
-  (`mcp`, `google-auth`, `httpx`, `requests`) is deliberately small.
+  (`rmcp`, `reqwest`, `serde`, `tokio`, `yup-oauth2`) is deliberately
+  small.
 
 ## License
 

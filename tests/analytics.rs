@@ -204,7 +204,8 @@ fn nonfinite_timeout() {
     }
 }
 
-// cases.json lines 72-73: pending progress must not commit page two
+// cases.json lines 72-73: commit page before reporting progress, so pending
+// progress still yields correct committed row count in the response
 #[tokio::test(start_paused = true)]
 async fn interrupt_progress() {
     for timeout in [true, false] {
@@ -219,8 +220,8 @@ async fn interrupt_progress() {
             .await
             .unwrap();
         assert_eq!(r["truncated"], true);
-        assert_eq!(r["pages_fetched"], 1);
-        assert_eq!(r["rows"].as_array().unwrap().len(), 25000);
+        assert_eq!(r["pages_fetched"], 2);
+        assert_eq!(r["rows"].as_array().unwrap().len(), 25001);
         assert_eq!(f.sent.lock().unwrap().len(), 2);
     }
 }

@@ -14,6 +14,7 @@ use crate::auth::{Cache, Scope, ServiceAccount, TokenSource};
 
 pub type Data = Map<String, Value>;
 pub const SITES: &str = "https://www.googleapis.com/webmasters/v3/sites";
+pub const SITEMAPS: &str = "https://www.googleapis.com/webmasters/v3/sites";
 
 #[derive(Debug)]
 pub enum Error {
@@ -135,6 +136,120 @@ impl Client {
             endpoint: "sites.list",
             data: self
                 .execute(Scope::Read, &Request::new(Method::GET, SITES))
+                .await?,
+        })
+    }
+
+    pub async fn get_site(&self, site_url: &str) -> Result<SiteResult, Error> {
+        let encoded = crate::validation::encode_segment(site_url);
+        Ok(SiteResult {
+            endpoint: "sites.get",
+            data: self
+                .execute(
+                    Scope::Read,
+                    &Request::new(Method::GET, format!("{SITES}/{encoded}")),
+                )
+                .await?,
+        })
+    }
+
+    pub async fn add_site(&self, site_url: &str) -> Result<SiteResult, Error> {
+        let encoded = crate::validation::encode_segment(site_url);
+        Ok(SiteResult {
+            endpoint: "sites.add",
+            data: self
+                .execute(
+                    Scope::Write,
+                    &Request::new(Method::PUT, format!("{SITES}/{encoded}")),
+                )
+                .await?,
+        })
+    }
+
+    pub async fn delete_site(&self, site_url: &str) -> Result<SiteResult, Error> {
+        let encoded = crate::validation::encode_segment(site_url);
+        Ok(SiteResult {
+            endpoint: "sites.delete",
+            data: self
+                .execute(
+                    Scope::Write,
+                    &Request::new(Method::DELETE, format!("{SITES}/{encoded}")),
+                )
+                .await?,
+        })
+    }
+
+    pub async fn list_sitemaps(
+        &self,
+        site_url: &str,
+        sitemap_index: Option<&str>,
+    ) -> Result<SiteResult, Error> {
+        let encoded = crate::validation::encode_segment(site_url);
+        let mut req = Request::new(Method::GET, format!("{SITEMAPS}/{encoded}/sitemaps"));
+        if let Some(idx) = sitemap_index {
+            req.params.insert("sitemapIndex".into(), idx.into());
+        }
+        Ok(SiteResult {
+            endpoint: "sitemaps.list",
+            data: self.execute(Scope::Read, &req).await?,
+        })
+    }
+
+    pub async fn get_sitemap(&self, site_url: &str, feedpath: &str) -> Result<SiteResult, Error> {
+        let encoded_site = crate::validation::encode_segment(site_url);
+        let encoded_feedpath = crate::validation::encode_segment(feedpath);
+        Ok(SiteResult {
+            endpoint: "sitemaps.get",
+            data: self
+                .execute(
+                    Scope::Read,
+                    &Request::new(
+                        Method::GET,
+                        format!("{SITEMAPS}/{encoded_site}/sitemaps/{encoded_feedpath}"),
+                    ),
+                )
+                .await?,
+        })
+    }
+
+    pub async fn submit_sitemap(
+        &self,
+        site_url: &str,
+        feedpath: &str,
+    ) -> Result<SiteResult, Error> {
+        let encoded_site = crate::validation::encode_segment(site_url);
+        let encoded_feedpath = crate::validation::encode_segment(feedpath);
+        Ok(SiteResult {
+            endpoint: "sitemaps.submit",
+            data: self
+                .execute(
+                    Scope::Write,
+                    &Request::new(
+                        Method::PUT,
+                        format!("{SITEMAPS}/{encoded_site}/sitemaps/{encoded_feedpath}"),
+                    ),
+                )
+                .await?,
+        })
+    }
+
+    pub async fn delete_sitemap(
+        &self,
+        site_url: &str,
+        feedpath: &str,
+    ) -> Result<SiteResult, Error> {
+        let encoded_site = crate::validation::encode_segment(site_url);
+        let encoded_feedpath = crate::validation::encode_segment(feedpath);
+        Ok(SiteResult {
+            endpoint: "sitemaps.delete",
+            data: self
+                .execute(
+                    Scope::Write,
+                    &Request::new(
+                        Method::DELETE,
+                        format!("{SITEMAPS}/{encoded_site}/sitemaps/{encoded_feedpath}"),
+                    ),
+                )
                 .await?,
         })
     }

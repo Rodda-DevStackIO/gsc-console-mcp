@@ -46,7 +46,7 @@ Work on `rust-migration`. Preserve `python-reference` at `c1670d3`, `master`, an
 - [ ] Implement `src/sites.rs` and `src/sitemaps.rs` using the same request description for previews and dispatch. Require write flags before validation, confirmation after validation for actual writes. Document that client prompts enforce human approval.
 - [ ] Finish the 14-tool contract comparison. Map all 117 IDs to named tests with equivalent observable assertions. Reject missing or duplicate mappings and explain implementation-specific substitutions. Run `cargo test --locked`, `uv run --locked pytest -W error` and the full independent protocol check. Commit.
 
-### Task 5: Measure and decide
+### Task 5: Measure and decide (IN PROGRESS)
 
 - [ ] Build `cargo build --release --locked`. Create a test-only fixture runner and `scripts/benchmark.py` using identical synthetic responses for both implementations. Keep mock injection out of production CLI flags.
 - [ ] Run five launches per implementation without competing builds. Measure process trees excluding the client. Check 3 × 200 URLs, 25,000 rows, 5 × 100,000 rows and 100 small reads. Verify all counts, final row keys, text/structured equality, CPU, sampled peak, retained memory and process exit.

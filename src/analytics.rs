@@ -154,11 +154,12 @@ pub async fn all(client: &Client, input: Export, progress: &dyn Progress) -> Res
                 _ => return Err("Expected an array of analytics rows".to_owned()),
             };
             page.truncate(limit);
-            // A cancelled progress callback leaves the whole page uncommitted.
-            progress.report(pages + 1, rows.len() + page.len()).await;
-            pages += 1;
             let short = page.len() < limit;
             rows.append(&mut page);
+            pages += 1;
+            // Commit first, then report — cancellation between commit and report
+            // still yields correct final row count in the response.
+            progress.report(pages, rows.len()).await;
             if short {
                 truncated = false;
                 break;

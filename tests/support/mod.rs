@@ -15,6 +15,7 @@ use std::{
 };
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
+#[allow(dead_code)]
 #[derive(Default)]
 pub struct Interrupt {
     pub at: usize,

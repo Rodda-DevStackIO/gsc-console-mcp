@@ -1,9 +1,15 @@
 [package]
 name = "gsc-console-mcp"
-version = "0.1.0-rust.1"
+version = "0.1.0"
 edition = "2024"
+description = "Google Search Console MCP server — endpoint-faithful tools over the public GSC API, with two-gate write permissions"
+readme = "../README.md"
 license = "MIT"
-publish = false
+authors = ["Rodda Vinod Kumar"]
+keywords = ["mcp", "model-context-protocol", "google-search-console", "seo", "gsc", "claude", "cursor", "codex", "ai-agents"]
+categories = ["development-tools::caching", "web-programming::api-client"]
+homepage = "https://github.com/Rodda-DevStackIO/gsc-console-mcp"
+repository = "https://github.com/Rodda-DevStackIO/gsc-console-mcp"
 
 [dependencies]
 async-trait = "0.1"

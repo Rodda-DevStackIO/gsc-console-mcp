@@ -1,6 +1,12 @@
 use std::{env, sync::Arc};
 
-use crate::{Progress, analytics, client::Client, inspection, schemas::*};
+use crate::{
+    Progress, analytics, auth,
+    client::{Client, SITEMAPS, SITES},
+    inspection,
+    schemas::*,
+    validation,
+};
 use rmcp::{
     RoleServer, ServerHandler,
     handler::server::router::tool::ToolRouter,
@@ -179,6 +185,247 @@ impl Server {
     }
 
     #[tool(
+        title = "Get one site's details",
+        description = "GET /webmasters/v3/sites/{siteUrl} — site details and permission level. Read-only.",
+        annotations(read_only_hint = true, open_world_hint = true),
+        input_schema = site_input(),
+        output_schema = data_result("SiteResult")
+    )]
+    async fn get_site(
+        &self,
+        args: JsonObject,
+        context: RequestContext<RoleServer>,
+    ) -> CallToolResult {
+        cancellable(context, async {
+            let input: serde_json::Value = serde_json::from_value(Value::Object(args.clone()))
+                .map_err(|e| format!("Invalid arguments: {e}"))?;
+            let site_url = input["site_url"].as_str().ok_or("site_url is required")?;
+            validation::site_url(site_url)?;
+            self.client
+                .get_site(site_url)
+                .await
+                .map(|r| json!(r))
+                .map_err(|e| e.to_string())
+        })
+        .await
+    }
+
+    #[tool(
+        title = "Add a site to Search Console",
+        description = "PUT /webmasters/v3/sites/{siteUrl} — add a property. WRITE. Requires GSC_ALLOW_WRITE=true and confirm=true after user approval. dry_run=true previews the request. Idempotent.",
+        annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = true, open_world_hint = true),
+        input_schema = site_write_input(),
+        output_schema = data_result("SiteResult")
+    )]
+    async fn add_site(
+        &self,
+        args: JsonObject,
+        context: RequestContext<RoleServer>,
+    ) -> CallToolResult {
+        cancellable(context, async {
+            let input: serde_json::Value =
+                serde_json::from_value(Value::Object(args.clone())).map_err(|e| format!("Invalid arguments: {e}"))?;
+            let site_url = input["site_url"].as_str().ok_or("site_url is required")?;
+            validation::site_url(site_url)?;
+            let dry_run = input["dry_run"].as_bool().unwrap_or(false);
+            let confirm = input["confirm"].as_bool().unwrap_or(false);
+            if dry_run {
+                return Ok(json!({
+                    "endpoint": "sites.add",
+                    "data": {"method": "PUT", "url": format!("{SITES}/{}", validation::encode_segment(site_url))}
+                }));
+            }
+            auth::require_write(false)?;
+            auth::require_confirm(confirm, "add_site", site_url)?;
+            self.client
+                .add_site(site_url)
+                .await
+                .map(|r| json!(r))
+                .map_err(|e| e.to_string())
+        })
+        .await
+    }
+
+    #[tool(
+        title = "Delete a site from Search Console",
+        description = "DELETE /webmasters/v3/sites/{siteUrl} — delete a property. WRITE + DESTRUCTIVE. Requires GSC_ALLOW_WRITE=true AND GSC_ALLOW_DESTRUCTIVE=true and confirm=true after user approval. dry_run=true previews the request.",
+        annotations(read_only_hint = false, destructive_hint = true, idempotent_hint = true, open_world_hint = true),
+        input_schema = site_write_input(),
+        output_schema = data_result("SiteResult")
+    )]
+    async fn delete_site(
+        &self,
+        args: JsonObject,
+        context: RequestContext<RoleServer>,
+    ) -> CallToolResult {
+        cancellable(context, async {
+            let input: serde_json::Value =
+                serde_json::from_value(Value::Object(args.clone())).map_err(|e| format!("Invalid arguments: {e}"))?;
+            let site_url = input["site_url"].as_str().ok_or("site_url is required")?;
+            validation::site_url(site_url)?;
+            let dry_run = input["dry_run"].as_bool().unwrap_or(false);
+            let confirm = input["confirm"].as_bool().unwrap_or(false);
+            if dry_run {
+                return Ok(json!({
+                    "endpoint": "sites.delete",
+                    "data": {"method": "DELETE", "url": format!("{SITES}/{}", validation::encode_segment(site_url))}
+                }));
+            }
+            auth::require_write(true)?;
+            auth::require_confirm(confirm, "delete_site", site_url)?;
+            self.client
+                .delete_site(site_url)
+                .await
+                .map(|r| json!(r))
+                .map_err(|e| e.to_string())
+        })
+        .await
+    }
+
+    #[tool(
+        title = "List sitemaps for a property",
+        description = "GET /webmasters/v3/sites/{siteUrl}/sitemaps — submitted sitemaps with status, URL counts, errors, warnings. Optional sitemapIndex lists a sitemap index's children. Read-only.",
+        annotations(read_only_hint = true, open_world_hint = true),
+        input_schema = sitemap_index_input(),
+        output_schema = data_result("SiteResult")
+    )]
+    async fn list_sitemaps(
+        &self,
+        args: JsonObject,
+        context: RequestContext<RoleServer>,
+    ) -> CallToolResult {
+        cancellable(context, async {
+            let input: serde_json::Value = serde_json::from_value(Value::Object(args.clone()))
+                .map_err(|e| format!("Invalid arguments: {e}"))?;
+            let site_url = input["site_url"].as_str().ok_or("site_url is required")?;
+            validation::site_url(site_url)?;
+            let sitemap_index = input["sitemap_index"].as_str();
+            self.client
+                .list_sitemaps(site_url, sitemap_index)
+                .await
+                .map(|r| json!(r))
+                .map_err(|e| e.to_string())
+        })
+        .await
+    }
+
+    #[tool(
+        title = "Get one sitemap's details",
+        description = "GET /webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath} — processing status, last submitted/downloaded, errors, warnings. Read-only.",
+        annotations(read_only_hint = true, open_world_hint = true),
+        input_schema = sitemap_input(),
+        output_schema = data_result("SiteResult")
+    )]
+    async fn get_sitemap(
+        &self,
+        args: JsonObject,
+        context: RequestContext<RoleServer>,
+    ) -> CallToolResult {
+        cancellable(context, async {
+            let input: serde_json::Value =
+                serde_json::from_value(Value::Object(args.clone())).map_err(|e| format!("Invalid arguments: {e}"))?;
+            let site_url = input["site_url"].as_str().ok_or("site_url is required")?;
+            let feedpath = input["feedpath"].as_str().ok_or("feedpath is required")?;
+            validation::site_url(site_url)?;
+            if !validation::is_http_url(feedpath) {
+                return Err(format!(
+                    "Invalid feedpath '{feedpath}': expected the full sitemap URL, e.g. https://www.example.com/sitemap.xml"
+                ));
+            }
+            self.client
+                .get_sitemap(site_url, feedpath)
+                .await
+                .map(|r| json!(r))
+                .map_err(|e| e.to_string())
+        })
+        .await
+    }
+
+    #[tool(
+        title = "Submit or resubmit a sitemap",
+        description = "PUT /webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath} — submit a sitemap for processing. WRITE. Requires GSC_ALLOW_WRITE=true and confirm=true after user approval. Idempotent. dry_run=true previews the request.",
+        annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = true, open_world_hint = true),
+        input_schema = sitemap_write_input(),
+        output_schema = data_result("SiteResult")
+    )]
+    async fn submit_sitemap(
+        &self,
+        args: JsonObject,
+        context: RequestContext<RoleServer>,
+    ) -> CallToolResult {
+        cancellable(context, async {
+            let input: serde_json::Value =
+                serde_json::from_value(Value::Object(args.clone())).map_err(|e| format!("Invalid arguments: {e}"))?;
+            let site_url = input["site_url"].as_str().ok_or("site_url is required")?;
+            let feedpath = input["feedpath"].as_str().ok_or("feedpath is required")?;
+            validation::site_url(site_url)?;
+            if !validation::is_http_url(feedpath) {
+                return Err(format!(
+                    "Invalid feedpath '{feedpath}': expected the full sitemap URL, e.g. https://www.example.com/sitemap.xml"
+                ));
+            }
+            let dry_run = input["dry_run"].as_bool().unwrap_or(false);
+            let confirm = input["confirm"].as_bool().unwrap_or(false);
+            if dry_run {
+                return Ok(json!({
+                    "endpoint": "sitemaps.submit",
+                    "data": {"method": "PUT", "url": format!("{SITEMAPS}/{}/sitemaps/{}", validation::encode_segment(site_url), validation::encode_segment(feedpath))}
+                }));
+            }
+            auth::require_write(false)?;
+            auth::require_confirm(confirm, "submit_sitemap", feedpath)?;
+            self.client
+                .submit_sitemap(site_url, feedpath)
+                .await
+                .map(|r| json!(r))
+                .map_err(|e| e.to_string())
+        })
+        .await
+    }
+
+    #[tool(
+        title = "Delete a sitemap",
+        description = "DELETE /webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath} — delete a sitemap. WRITE + DESTRUCTIVE. Requires GSC_ALLOW_WRITE=true AND GSC_ALLOW_DESTRUCTIVE=true and confirm=true after user approval. dry_run=true previews the request.",
+        annotations(read_only_hint = false, destructive_hint = true, idempotent_hint = true, open_world_hint = true),
+        input_schema = sitemap_write_input(),
+        output_schema = data_result("SiteResult")
+    )]
+    async fn delete_sitemap(
+        &self,
+        args: JsonObject,
+        context: RequestContext<RoleServer>,
+    ) -> CallToolResult {
+        cancellable(context, async {
+            let input: serde_json::Value =
+                serde_json::from_value(Value::Object(args.clone())).map_err(|e| format!("Invalid arguments: {e}"))?;
+            let site_url = input["site_url"].as_str().ok_or("site_url is required")?;
+            let feedpath = input["feedpath"].as_str().ok_or("feedpath is required")?;
+            validation::site_url(site_url)?;
+            if !validation::is_http_url(feedpath) {
+                return Err(format!(
+                    "Invalid feedpath '{feedpath}': expected the full sitemap URL, e.g. https://www.example.com/sitemap.xml"
+                ));
+            }
+            let dry_run = input["dry_run"].as_bool().unwrap_or(false);
+            let confirm = input["confirm"].as_bool().unwrap_or(false);
+            if dry_run {
+                return Ok(json!({
+                    "endpoint": "sitemaps.delete",
+                    "data": {"method": "DELETE", "url": format!("{SITEMAPS}/{}/sitemaps/{}", validation::encode_segment(site_url), validation::encode_segment(feedpath))}
+                }));
+            }
+            auth::require_write(true)?;
+            auth::require_confirm(confirm, "delete_sitemap", feedpath)?;
+            self.client
+                .delete_sitemap(site_url, feedpath)
+                .await
+                .map(|r| json!(r))
+                .map_err(|e| e.to_string())
+        })
+        .await
+    }
+
+    #[tool(
         title = "Check local setup (no network)",
         description = "Local-only: auth mode, whether GSC_CREDENTIALS_PATH is set, write-gate states, version, tool count. Makes no API calls.",
         annotations(read_only_hint = true, open_world_hint = false),
@@ -239,7 +486,7 @@ impl Server {
                 "allow_write": self.diagnostics.allow_write,
                 "allow_destructive": self.diagnostics.allow_destructive
             },
-            "endpoints": ["sites.list",analytics::ENDPOINT,inspection::ENDPOINT]
+            "endpoints": ["sites.list","sites.get","sites.add","sites.delete","sitemaps.list","sitemaps.get","sitemaps.submit","sitemaps.delete",analytics::ENDPOINT,inspection::ENDPOINT]
         }))
     }
 }

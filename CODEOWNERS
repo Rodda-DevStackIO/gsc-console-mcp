@@ -3,5 +3,5 @@
 
 # Workflows and release-critical files: extra scrutiny.
 /.github/          @roddavinod99
-/src/gsc_console_mcp/auth.py        @roddavinod99
-/src/gsc_console_mcp/mcp_errors.py  @roddavinod99
+/src/auth.rs        @roddavinod99
+/src/client.rs      @roddavinod99

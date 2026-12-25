@@ -63,6 +63,34 @@ impl ServiceAccount {
 const INVALID: &str = "Cannot parse service-account key. Set GSC_CREDENTIALS_PATH to a valid Google service-account JSON key file.";
 const REFRESH: &str = "Cannot refresh Google access token. Check GSC_CREDENTIALS_PATH, system clock and network connectivity.";
 
+const WRITE_FLAG_ENV: &str = "GSC_ALLOW_WRITE";
+const DESTRUCTIVE_FLAG_ENV: &str = "GSC_ALLOW_DESTRUCTIVE";
+
+pub fn require_write(destructive: bool) -> Result<(), String> {
+    if !env::var(WRITE_FLAG_ENV).is_ok_and(|v| v == "1" || v.eq_ignore_ascii_case("true")) {
+        return Err(format!(
+            "Refusing to run: set {WRITE_FLAG_ENV}=true to enable write tools."
+        ));
+    }
+    if destructive
+        && !env::var(DESTRUCTIVE_FLAG_ENV).is_ok_and(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+    {
+        return Err(format!(
+            "Refusing to run: destructive operation requires {DESTRUCTIVE_FLAG_ENV}=true (dry-run previews included)."
+        ));
+    }
+    Ok(())
+}
+
+pub fn require_confirm(confirm: bool, action: &str, target: &str) -> Result<(), String> {
+    if !confirm {
+        return Err(format!(
+            "Refusing to execute: {action} on {target} is a WRITE/DESTRUCTIVE action. Ask the user for explicit permission first, then call again with confirm=true only after they approve. (Use dry_run=true to preview the exact request without acting.)"
+        ));
+    }
+    Ok(())
+}
+
 #[async_trait]
 impl TokenSource for ServiceAccount {
     async fn mint(&self, scope: Scope) -> Result<Token, Error> {

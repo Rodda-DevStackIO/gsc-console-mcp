@@ -77,6 +77,50 @@ pub fn batch_input() -> Arc<JsonObject> {
     }))
 }
 
+pub fn site_input() -> Arc<JsonObject> {
+    schema(json!({
+        "type":"object","required":["site_url"],
+        "properties":{"site_url":{"type":"string"}}
+    }))
+}
+
+pub fn sitemap_input() -> Arc<JsonObject> {
+    schema(json!({
+        "type":"object","required":["site_url","feedpath"],
+        "properties":{"site_url":{"type":"string"},"feedpath":{"type":"string"}}
+    }))
+}
+
+pub fn sitemap_index_input() -> Arc<JsonObject> {
+    schema(json!({
+        "type":"object","required":["site_url"],
+        "properties":{"site_url":{"type":"string"},"sitemap_index":{"type":"string","default":null}}
+    }))
+}
+
+pub fn site_write_input() -> Arc<JsonObject> {
+    schema(json!({
+        "type":"object","required":["site_url"],
+        "properties":{
+            "site_url":{"type":"string"},
+            "dry_run":{"type":"boolean","default":false},
+            "confirm":{"type":"boolean","default":false}
+        }
+    }))
+}
+
+pub fn sitemap_write_input() -> Arc<JsonObject> {
+    schema(json!({
+        "type":"object","required":["site_url","feedpath"],
+        "properties":{
+            "site_url":{"type":"string"},
+            "feedpath":{"type":"string"},
+            "dry_run":{"type":"boolean","default":false},
+            "confirm":{"type":"boolean","default":false}
+        }
+    }))
+}
+
 pub fn batch_result() -> Arc<JsonObject> {
     schema(json!({
         "type":"object","title":"InspectBatchResult",
