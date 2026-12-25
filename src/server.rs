@@ -1,9 +1,11 @@
 use std::{env, sync::Arc};
 
+use crate::client::Client;
 use rmcp::{
-    ServerHandler,
+    RoleServer, ServerHandler,
     handler::server::router::tool::ToolRouter,
     model::{CallToolResult, Implementation, JsonObject, ServerCapabilities, ServerConfig},
+    service::RequestContext,
     tool, tool_handler, tool_router,
 };
 use serde_json::{Value, json};
@@ -35,6 +37,7 @@ impl Diagnostics {
 }
 
 pub struct Server {
+    client: Client,
     diagnostics: Diagnostics,
     tool_router: ToolRouter<Self>,
 }
@@ -50,9 +53,39 @@ fn no_arguments() -> Arc<JsonObject> {
 #[tool_router]
 impl Server {
     pub fn new(diagnostics: Diagnostics) -> Self {
+        Self::with_client(diagnostics, Client::from_env())
+    }
+
+    pub fn with_client(diagnostics: Diagnostics, client: Client) -> Self {
         Self {
+            client,
             diagnostics,
             tool_router: Self::tool_router(),
+        }
+    }
+
+    #[tool(
+        title = "List Search Console properties",
+        description = "GET /webmasters/v3/sites — all properties the signed-in account can access, with permission levels. Read-only.",
+        annotations(read_only_hint = true, open_world_hint = true),
+        input_schema = no_arguments(),
+        output_schema = schema(json!({
+            "type": "object", "title": "SiteResult",
+            "properties": {
+                "endpoint": {"type": "string"},
+                "data": {"type": "object", "additionalProperties": true}
+            },
+            "required": ["endpoint", "data"]
+        }))
+    )]
+    async fn list_sites(&self, context: RequestContext<RoleServer>) -> CallToolResult {
+        tokio::select! {
+            biased;
+            _=context.ct.cancelled()=>CallToolResult::error(vec![rmcp::model::ContentBlock::text("Request cancelled")]),
+            result=self.client.list_sites()=>match result {
+                Ok(result)=>CallToolResult::structured(json!(result)),
+                Err(error)=>CallToolResult::error(vec![rmcp::model::ContentBlock::text(error.to_string())]),
+            }
         }
     }
 
@@ -117,7 +150,7 @@ impl Server {
                 "allow_write": self.diagnostics.allow_write,
                 "allow_destructive": self.diagnostics.allow_destructive
             },
-            "endpoints": []
+            "endpoints": ["sites.list"]
         }))
     }
 }

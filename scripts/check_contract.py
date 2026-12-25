@@ -10,11 +10,13 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = ROOT / "tests" / "contract"
 LOCAL = {"doctor", "get_capabilities"}
+REGISTERED = LOCAL | {"list_sites"}
 ENDPOINTS = [
     "sites.list", "sites.get", "sites.add", "sites.delete",
     "sitemaps.list", "sitemaps.get", "sitemaps.submit", "sitemaps.delete",
@@ -92,7 +94,7 @@ async def check(args, flags, expected, capture=False):
             assert len(tools) == 14 and LOCAL <= tools.keys()
             save("tools.json", tools)
         reference = json.loads((CONTRACT / "tools.json").read_text(encoding="utf-8"))
-        assert tools.keys() == (reference.keys() if args.reference else LOCAL), tools.keys()
+        assert tools.keys() == (reference.keys() if args.reference else REGISTERED), tools.keys()
         for name, tool in tools.items():
             for field in ("inputSchema", "outputSchema", "annotations"):
                 assert tool[field] == reference[name][field], (name, field, tool[field])
@@ -102,7 +104,7 @@ async def check(args, flags, expected, capture=False):
             "doctor": dict(auth, auth_mode="service_account", tool_count=len(tools),
                            version=server["version"]),
             "get_capabilities": dict(auth=dict(auth, mode="service_account"),
-                                     tools=sorted(tools), endpoints=ENDPOINTS if args.reference else []),
+                                     tools=sorted(tools), endpoints=ENDPOINTS if args.reference else ["sites.list"]),
         }
         for i, (name, value) in enumerate(results.items(), 3):
             result = await send("tools/call", {"name": name, "arguments": {}}, i)
@@ -112,6 +114,12 @@ async def check(args, flags, expected, capture=False):
             for actual in (result["structuredContent"], json.loads(text["text"])):
                 # Python's ordinary equality treats booleans and 0/1 as interchangeable.
                 assert json.dumps(actual, sort_keys=True) == json.dumps(value, sort_keys=True), actual
+        if not args.reference:
+            # TestLoadCredentials::test_falls_back_to_env_path: use a known absent file.
+            result = await send("tools/call", {"name": "list_sites", "arguments": {}}, 5)
+            message = result["content"][0]["text"]
+            assert result["isError"] and "GSC_CREDENTIALS_PATH" in message, result
+            assert ("not found" if expected[0] else "No credentials path") in message, result
         proc.stdin.close()
         assert await asyncio.wait_for(proc.stdout.read(), 10) == b"", "unexpected stdout"
         assert await asyncio.wait_for(proc.wait(), 10) == 0, proc.returncode
@@ -132,9 +140,10 @@ async def main():
             parser.error("capture requires --reference")
         collect_cases()
     await check(args, {}, (False, False, False), args.capture)
-    await check(args, {"GSC_CREDENTIALS_PATH": "synthetic-missing.json",
-                       "GSC_ALLOW_WRITE": " TrUe ", "GSC_ALLOW_DESTRUCTIVE": "yes"},
-                (True, True, False))
+    with tempfile.TemporaryDirectory() as directory:
+        await check(args, {"GSC_CREDENTIALS_PATH": str(Path(directory) / "synthetic-missing.json"),
+                           "GSC_ALLOW_WRITE": " TrUe ", "GSC_ALLOW_DESTRUCTIVE": "yes"},
+                    (True, True, False))
     await check(args, {"GSC_ALLOW_WRITE": "on", "GSC_ALLOW_DESTRUCTIVE": "1"},
                 (False, False, True))
     print("PASS: initialize, discovery, doctor, get_capabilities, clean stdout and EOF (3 environments)")
