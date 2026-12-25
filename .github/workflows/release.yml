@@ -97,10 +97,46 @@ jobs:
           [[ ${#assets[@]} -eq 5 ]]
           sha256sum --binary "${assets[@]}" > SHA256SUMS
 
-      - name: Create GitHub Release
+      - name: Publish or verify GitHub Release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
-            dist/gsc-console-mcp-* dist/SHA256SUMS
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          files=(dist/gsc-console-mcp-* dist/SHA256SUMS)
+          # Only a confirmed 404 permits creation. Fail closed on API errors.
+          if ! response=$(gh api --include "repos/$GH_REPO/releases/tags/$tag" \
+            --jq 'if .draft then error("Release is a draft") else .assets[] | [.name, .digest] | @tsv end'); then
+            if [[ $response =~ ^HTTP/[^[:space:]]+[[:space:]]404[[:space:]] ]]; then
+              gh release create "$tag" --verify-tag --generate-notes "${files[@]}"
+              exit 0
+            fi
+            echo "Could not inspect release $tag" >&2
+            exit 1
+          fi
+
+          # Check all six files before uploading anything. Never overwrite assets.
+          missing=()
+          for path in "${files[@]}"; do
+            name=${path##*/}
+            found=false
+            while IFS=$'\t' read -r remote digest; do
+              [[ $remote == "$name" ]] || continue
+              found=true
+              local_sum=$(sha256sum --binary "$path")
+              if [[ $digest != "sha256:${local_sum%% *}" ]]; then
+                echo "Missing or mismatched SHA-256 for published $name; refusing to modify $tag" >&2
+                exit 1
+              fi
+            done <<< "$response"
+            if [[ $found == false ]]; then
+              missing+=("$path")
+            fi
+          done
+          if (( ${#missing[@]} )); then
+            gh release upload "$tag" "${missing[@]}"
+          else
+            echo "All assets for $tag already match."
+          fi

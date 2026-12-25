@@ -66,7 +66,14 @@ repository root. On Windows, set `BASH_EXE` to the Git Bash executable.
 Use a trusted checkout: this runs the workflow's packaging and validation
 shell commands in a temporary directory. It checks missing, empty and
 mislabelled binaries and compares the checksums against the inputs.
-It does not run GitHub Actions, build the inputs or publish a release.
+It simulates GitHub responses for fresh, complete, partial and conflicting
+releases. It does not run GitHub Actions, build the inputs or publish a release.
+
+When rerunning a release, the workflow compares all previously uploaded
+files against the local SHA-256 digests, including `SHA256SUMS`. Matching
+files are preserved and only missing files are uploaded. If a digest is
+missing or differs, investigate before publishing a new version. Prefer
+rerunning failed jobs to keep the original build artifacts.
 
 ## MCP Registry preparation
 

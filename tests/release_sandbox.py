@@ -78,11 +78,46 @@ with tempfile.TemporaryDirectory() as tmp:
         hashlib.sha256(p.read_bytes()).hexdigest() + " *" + p.name
         for p in sources.glob("gsc-console-mcp-*")
     )
-    # Expand the real globs with only Bash builtins; never invoke the GitHub CLI.
-    capture = 'PATH=""; GITHUB_REF_NAME=v0.1.0; gh() { printf "%s\\n" "$@"; }\n'
-    args = subprocess.check_output(
-        [bash, "-ec", capture + release[-1]["run"]], cwd=root, text=True
-    ).splitlines()
-    assert args[:5] == ["release", "create", "v0.1.0", "--verify-tag", "--generate-notes"]
-    assert sorted(args[5:]) == sorted("dist/" + p.name for p in dist.iterdir())
-    print("Packaging, architectures, checksums, three rejection cases and release arguments passed.")
+    # Exercise the actual publishing step with a local stand-in for GitHub.
+    capture = r'''
+    GITHUB_REF_NAME=v0.1.1
+    GH_REPO=example/repo
+    gh() {
+      if [[ $1 == api ]]; then
+        printf 'HTTP/2.0 %s Test\r\n\r\n' "$STATUS"
+        cat response.tsv
+        [[ $STATUS == 200 ]]
+      else
+        printf '%s\n' "$*" >> writes
+      fi
+    }
+    '''
+    hashes = {p.name: "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()
+              for p in dist.iterdir()}
+
+    def publish(status, assets, success=True):
+        (root / "response.tsv").write_bytes("".join(
+            f"{name}\t{digest}\n" for name, digest in assets.items()
+        ).encode())
+        writes = root / "writes"
+        writes.write_text("")
+        result = subprocess.run(
+            [bash, "-eo", "pipefail", "-c", capture + release[-1]["run"]],
+            cwd=root, env={**os.environ, "STATUS": str(status)}, capture_output=True, text=True,
+        )
+        assert (result.returncode == 0) == success, result.stderr
+        return writes.read_text().splitlines()
+
+    assert publish(200, hashes) == [], "matching release must not be recreated"
+    create, = publish(404, {})
+    args = create.split()
+    assert args[:5] == ["release", "create", "v0.1.1", "--verify-tag", "--generate-notes"]
+    assert sorted(args[5:]) == sorted("dist/" + name for name in hashes)
+    partial = hashes.copy()
+    del partial[arm.name]
+    assert publish(200, partial) == [f"release upload v0.1.1 dist/{arm.name}"]
+    for bad in ("sha256:" + "0" * 64, ""):
+        assert publish(200, {**partial, "SHA256SUMS": bad}, success=False) == []
+    for status in (403, 500):
+        assert publish(status, {}, success=False) == []
+    print("Packaging, checksums, create, resume, no-op and safe failure cases passed.")
