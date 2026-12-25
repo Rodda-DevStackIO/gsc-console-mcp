@@ -16,7 +16,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = ROOT / "tests" / "contract"
 LOCAL = {"doctor", "get_capabilities"}
-REGISTERED = LOCAL | {"list_sites"}
+REGISTERED = LOCAL | {"list_sites", "query_search_analytics", "query_search_analytics_all",
+                      "inspect_url", "inspect_urls"}
 ENDPOINTS = [
     "sites.list", "sites.get", "sites.add", "sites.delete",
     "sitemaps.list", "sitemaps.get", "sitemaps.submit", "sitemaps.delete",
@@ -104,7 +105,7 @@ async def check(args, flags, expected, capture=False):
             "doctor": dict(auth, auth_mode="service_account", tool_count=len(tools),
                            version=server["version"]),
             "get_capabilities": dict(auth=dict(auth, mode="service_account"),
-                                     tools=sorted(tools), endpoints=ENDPOINTS if args.reference else ["sites.list"]),
+                                     tools=sorted(tools), endpoints=ENDPOINTS if args.reference else [ENDPOINTS[0], *ENDPOINTS[-2:]]),
         }
         for i, (name, value) in enumerate(results.items(), 3):
             result = await send("tools/call", {"name": name, "arguments": {}}, i)
@@ -120,6 +121,25 @@ async def check(args, flags, expected, capture=False):
             message = result["content"][0]["text"]
             assert result["isError"] and "GSC_CREDENTIALS_PATH" in message, result
             assert ("not found" if expected[0] else "No credentials path") in message, result
+        site = {"site_url": "sc-domain:example.org"}
+        dates = dict(site, start_date="2026-02-29", end_date="2026-03-01")
+        for i, (name, arguments, hint) in enumerate([
+            ("query_search_analytics", dates, "calendar date"),
+            ("query_search_analytics_all", dict(dates, start_date="2026-03-02"), "after"),
+            ("inspect_url", dict(site, inspection_url="https://example.org:65536"), "inspection_url"),
+            ("inspect_urls", {"site_url": "sc-domain:-invalid", "urls": []}, "siteUrl"),
+        ], 6):
+            result = await send("tools/call", {"name": name, "arguments": arguments}, i)
+            assert result["isError"] and hint in result["content"][0]["text"], result
+        if not args.reference:
+            result = await send("tools/call", {"name": "inspect_urls",
+                                "arguments": dict(site, urls=["relative"])}, 10)
+            batch = {"endpoint": ENDPOINTS[-1], "count": 1, "truncated": False, "results": [
+                {"url": "relative", "ok": False, "error": "Expected an absolute HTTP or HTTPS URL"}
+            ]}
+            assert not result.get("isError"), result
+            for actual in (result["structuredContent"], json.loads(result["content"][0]["text"])):
+                assert json.dumps(actual, sort_keys=True) == json.dumps(batch, sort_keys=True), actual
         proc.stdin.close()
         assert await asyncio.wait_for(proc.stdout.read(), 10) == b"", "unexpected stdout"
         assert await asyncio.wait_for(proc.wait(), 10) == 0, proc.returncode
@@ -146,7 +166,7 @@ async def main():
                     (True, True, False))
     await check(args, {"GSC_ALLOW_WRITE": "on", "GSC_ALLOW_DESTRUCTIVE": "1"},
                 (False, False, True))
-    print("PASS: initialize, discovery, doctor, get_capabilities, clean stdout and EOF (3 environments)")
+    print("PASS: discovery, diagnostics, analytics, inspection, clean stdout and EOF (3 environments)")
 
 
 if __name__ == "__main__":
