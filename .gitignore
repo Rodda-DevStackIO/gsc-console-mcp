@@ -8,6 +8,7 @@ dist/
 venv/
 
 # Tooling
+/target/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/

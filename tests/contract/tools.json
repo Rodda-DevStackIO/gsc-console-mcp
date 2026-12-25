@@ -1,0 +1,812 @@
+{
+  "list_sites": {
+    "annotations": {
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "GET /webmasters/v3/sites — all properties the signed-in account can access, with permission levels. Read-only.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "list_sites",
+    "outputSchema": {
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "endpoint",
+        "data"
+      ],
+      "type": "object",
+      "title": "SiteResult"
+    },
+    "title": "List Search Console properties"
+  },
+  "get_site": {
+    "annotations": {
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "GET /webmasters/v3/sites/{siteUrl} — verification and ownership details for one property. siteUrl is the exact property URL, e.g. 'sc-domain:example.com' or 'https://www.example.com/'. Read-only.",
+    "inputSchema": {
+      "properties": {
+        "site_url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "site_url"
+      ],
+      "type": "object"
+    },
+    "name": "get_site",
+    "outputSchema": {
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "endpoint",
+        "data"
+      ],
+      "type": "object",
+      "title": "SiteResult"
+    },
+    "title": "Get one Search Console property"
+  },
+  "add_site": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "PUT /webmasters/v3/sites/{siteUrl} — add a property to the account. WRITE. Requires GSC_ALLOW_WRITE=true AND explicit user approval: ASK the user first, then pass confirm=true only after they say yes. Idempotent. dry_run=true previews the exact request (no approval needed, changes nothing).",
+    "inputSchema": {
+      "properties": {
+        "site_url": {
+          "type": "string"
+        },
+        "dry_run": {
+          "default": false,
+          "type": "boolean"
+        },
+        "confirm": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "site_url"
+      ],
+      "type": "object"
+    },
+    "name": "add_site",
+    "outputSchema": {
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "endpoint",
+        "data"
+      ],
+      "type": "object",
+      "title": "SiteResult"
+    },
+    "title": "Add a Search Console property"
+  },
+  "delete_site": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "DELETE /webmasters/v3/sites/{siteUrl} — remove a property from the account. DESTRUCTIVE WRITE. Requires GSC_ALLOW_WRITE=true AND GSC_ALLOW_DESTRUCTIVE=true (dry-run included) AND explicit user approval: ASK the user first, then pass confirm=true only after they say yes. Idempotent.",
+    "inputSchema": {
+      "properties": {
+        "site_url": {
+          "type": "string"
+        },
+        "dry_run": {
+          "default": false,
+          "type": "boolean"
+        },
+        "confirm": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "site_url"
+      ],
+      "type": "object"
+    },
+    "name": "delete_site",
+    "outputSchema": {
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "endpoint",
+        "data"
+      ],
+      "type": "object",
+      "title": "SiteResult"
+    },
+    "title": "Remove a Search Console property"
+  },
+  "list_sitemaps": {
+    "annotations": {
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "GET /webmasters/v3/sites/{siteUrl}/sitemaps — submitted sitemaps with status, URL counts, errors, warnings. Optional sitemapIndex lists a sitemap index's children. Read-only.",
+    "inputSchema": {
+      "properties": {
+        "site_url": {
+          "type": "string"
+        },
+        "sitemap_index": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "site_url"
+      ],
+      "type": "object"
+    },
+    "name": "list_sitemaps",
+    "outputSchema": {
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "endpoint",
+        "data"
+      ],
+      "type": "object",
+      "title": "SitemapResult"
+    },
+    "title": "List sitemaps for a property"
+  },
+  "get_sitemap": {
+    "annotations": {
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "GET /webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath} — processing status, last submitted/downloaded, errors, warnings, submitted-vs-indexed counts. Read-only.",
+    "inputSchema": {
+      "properties": {
+        "site_url": {
+          "type": "string"
+        },
+        "feedpath": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "site_url",
+        "feedpath"
+      ],
+      "type": "object"
+    },
+    "name": "get_sitemap",
+    "outputSchema": {
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "endpoint",
+        "data"
+      ],
+      "type": "object",
+      "title": "SitemapResult"
+    },
+    "title": "Get one sitemap's details"
+  },
+  "submit_sitemap": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "PUT /webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath} — submit a sitemap for processing. WRITE. Requires GSC_ALLOW_WRITE=true AND explicit user approval: ASK the user first, then pass confirm=true only after they say yes. Idempotent. dry_run=true previews the exact request (no approval needed, changes nothing).",
+    "inputSchema": {
+      "properties": {
+        "site_url": {
+          "type": "string"
+        },
+        "feedpath": {
+          "type": "string"
+        },
+        "dry_run": {
+          "default": false,
+          "type": "boolean"
+        },
+        "confirm": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "site_url",
+        "feedpath"
+      ],
+      "type": "object"
+    },
+    "name": "submit_sitemap",
+    "outputSchema": {
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "endpoint",
+        "data"
+      ],
+      "type": "object",
+      "title": "SitemapResult"
+    },
+    "title": "Submit or resubmit a sitemap"
+  },
+  "delete_sitemap": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "DELETE /webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath} — unsubmit a sitemap (already-indexed pages stay indexed). DESTRUCTIVE WRITE. Requires GSC_ALLOW_WRITE=true AND GSC_ALLOW_DESTRUCTIVE=true (dry-run included) AND explicit user approval: ASK the user first, then pass confirm=true only after they say yes. Idempotent.",
+    "inputSchema": {
+      "properties": {
+        "site_url": {
+          "type": "string"
+        },
+        "feedpath": {
+          "type": "string"
+        },
+        "dry_run": {
+          "default": false,
+          "type": "boolean"
+        },
+        "confirm": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "site_url",
+        "feedpath"
+      ],
+      "type": "object"
+    },
+    "name": "delete_sitemap",
+    "outputSchema": {
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "endpoint",
+        "data"
+      ],
+      "type": "object",
+      "title": "SitemapResult"
+    },
+    "title": "Remove a sitemap submission"
+  },
+  "query_search_analytics": {
+    "annotations": {
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "POST searchAnalytics.query — clicks/impressions/CTR/position grouped by any dimensions (query, page, country, device, date, hour, searchAppearance), all search types (web/image/video/news/discover/googleNews), filters (contains/equals/notContains/notEquals/includingRegex/excludingRegex), dataState all|final|hourly_all, one page up to 25,000 rows. Use query_search_analytics_all for full exports. Read-only.",
+    "inputSchema": {
+      "properties": {
+        "site_url": {
+          "type": "string"
+        },
+        "start_date": {
+          "type": "string"
+        },
+        "end_date": {
+          "type": "string"
+        },
+        "dimensions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "search_type": {
+          "default": "web",
+          "type": "string"
+        },
+        "filters": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Filter"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "aggregation_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "data_state": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "row_limit": {
+          "default": 25000,
+          "type": "integer"
+        },
+        "start_row": {
+          "default": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "site_url",
+        "start_date",
+        "end_date"
+      ],
+      "type": "object",
+      "$defs": {
+        "Filter": {
+          "description": "One dimension filter — the searchAnalytics filter shape.",
+          "properties": {
+            "dimension": {
+              "type": "string"
+            },
+            "operator": {
+              "enum": [
+                "contains",
+                "equals",
+                "notContains",
+                "notEquals",
+                "includingRegex",
+                "excludingRegex"
+              ],
+              "type": "string"
+            },
+            "expression": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "dimension",
+            "operator",
+            "expression"
+          ],
+          "title": "Filter",
+          "type": "object"
+        }
+      }
+    },
+    "name": "query_search_analytics",
+    "outputSchema": {
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "endpoint",
+        "data"
+      ],
+      "type": "object",
+      "title": "AnalyticsResult"
+    },
+    "title": "Query search performance data"
+  },
+  "query_search_analytics_all": {
+    "annotations": {
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Auto-paginates searchAnalytics.query (25,000-row pages) until data is exhausted or a cap stops it. Returns rows, a truncated flag and pages_fetched — truncated means the export stopped early (max_rows/timeout/cancellation), not that the data ended. Read-only.",
+    "inputSchema": {
+      "properties": {
+        "site_url": {
+          "type": "string"
+        },
+        "start_date": {
+          "type": "string"
+        },
+        "end_date": {
+          "type": "string"
+        },
+        "dimensions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "search_type": {
+          "default": "web",
+          "type": "string"
+        },
+        "filters": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Filter"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_rows": {
+          "default": 100000,
+          "type": "integer"
+        },
+        "timeout_s": {
+          "default": 120.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "site_url",
+        "start_date",
+        "end_date"
+      ],
+      "type": "object",
+      "$defs": {
+        "Filter": {
+          "description": "One dimension filter — the searchAnalytics filter shape.",
+          "properties": {
+            "dimension": {
+              "type": "string"
+            },
+            "operator": {
+              "enum": [
+                "contains",
+                "equals",
+                "notContains",
+                "notEquals",
+                "includingRegex",
+                "excludingRegex"
+              ],
+              "type": "string"
+            },
+            "expression": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "dimension",
+            "operator",
+            "expression"
+          ],
+          "title": "Filter",
+          "type": "object"
+        }
+      }
+    },
+    "name": "query_search_analytics_all",
+    "outputSchema": {
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "pages_fetched": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "endpoint",
+        "rows",
+        "truncated",
+        "pages_fetched"
+      ],
+      "type": "object",
+      "title": "AnalyticsAllResult"
+    },
+    "title": "Full paginated analytics export"
+  },
+  "inspect_url": {
+    "annotations": {
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "POST urlInspection/index:inspect — index verdict, coverage state, last crawl, page fetch state, robots state, Google vs user canonical, rich results for one URL under the property. Counts against the 2,000/day-per-property inspection quota. Read-only.",
+    "inputSchema": {
+      "properties": {
+        "site_url": {
+          "type": "string"
+        },
+        "inspection_url": {
+          "type": "string"
+        },
+        "language_code": {
+          "default": "en-US",
+          "type": "string"
+        }
+      },
+      "required": [
+        "site_url",
+        "inspection_url"
+      ],
+      "type": "object"
+    },
+    "name": "inspect_url",
+    "outputSchema": {
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "endpoint",
+        "data"
+      ],
+      "type": "object",
+      "title": "InspectResult"
+    },
+    "title": "Inspect one URL's index status"
+  },
+  "inspect_urls": {
+    "annotations": {
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Concurrent batch over urlInspection/index:inspect (default 50 URLs, hard cap 200 per call, 10 concurrent). Per-URL failures are reported inside results and never fail the batch. Counts against the 2,000/day-per-property quota — chunk large lists. Read-only.",
+    "inputSchema": {
+      "properties": {
+        "site_url": {
+          "type": "string"
+        },
+        "urls": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "max_urls": {
+          "default": 50,
+          "type": "integer"
+        },
+        "concurrency": {
+          "default": 10,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "site_url",
+        "urls"
+      ],
+      "type": "object"
+    },
+    "name": "inspect_urls",
+    "outputSchema": {
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "results": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "endpoint",
+        "results",
+        "count",
+        "truncated"
+      ],
+      "type": "object",
+      "title": "InspectBatchResult"
+    },
+    "title": "Batch-inspect up to 200 URLs"
+  },
+  "get_capabilities": {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Local-only (no network): tool names, the 10 Google API endpoints covered, auth mode and write-gate states.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "get_capabilities",
+    "outputSchema": {
+      "properties": {
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auth": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "endpoints": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "tools",
+        "auth",
+        "endpoints"
+      ],
+      "type": "object",
+      "title": "CapabilitiesResult"
+    },
+    "title": "Server capabilities and tool list"
+  },
+  "doctor": {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Local-only: auth mode, whether GSC_CREDENTIALS_PATH is set, write-gate states, version, tool count. Makes no API calls.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "doctor",
+    "outputSchema": {
+      "properties": {
+        "auth_mode": {
+          "type": "string"
+        },
+        "credentials_path_set": {
+          "type": "boolean"
+        },
+        "allow_write": {
+          "type": "boolean"
+        },
+        "allow_destructive": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "string"
+        },
+        "tool_count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "auth_mode",
+        "credentials_path_set",
+        "allow_write",
+        "allow_destructive",
+        "version",
+        "tool_count"
+      ],
+      "type": "object",
+      "title": "LocalResult"
+    },
+    "title": "Check local setup (no network)"
+  }
+}
