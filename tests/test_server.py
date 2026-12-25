@@ -59,7 +59,7 @@ def fake_factory(payload=None, calls=None):
 
 
 @asynccontextmanager
-async def connected(calls, payload=None, env=None):
+async def connected(calls, payload=None, env=None, factory=None):
     """In-memory ClientSession wired to a server with a fake client factory."""
     import os
 
@@ -76,7 +76,7 @@ async def connected(calls, payload=None, env=None):
     for k, v in (env or {}).items():
         os.environ[k] = v
 
-    server = create_server(client_factory=fake_factory(payload=payload, calls=calls))
+    server = create_server(client_factory=factory or fake_factory(payload=payload, calls=calls))
     init_options = InitializationOptions(
         server_name="gsc-console-mcp",
         server_version="0.1.0",
@@ -105,6 +105,87 @@ def calls():
 
 
 class TestToolSurface:
+    async def test_all_tool_results_and_write_previews(self, calls):
+        site = {"site_url": "sc-domain:example.org"}
+        sitemap = {**site, "feedpath": "https://example.org/map.xml"}
+        dates = {**site, "start_date": "2024-02-29", "end_date": "2024-03-01"}
+        args = {
+            "doctor": {}, "get_capabilities": {}, "list_sites": {}, "get_site": site,
+            "list_sitemaps": site, "get_sitemap": sitemap,
+            "query_search_analytics": dates, "query_search_analytics_all": dates,
+            "inspect_url": {**site, "inspection_url": "https://example.org/"},
+            "inspect_urls": {**site, "urls": ["https://example.org/"]},
+            "add_site": site, "delete_site": site,
+            "submit_sitemap": sitemap, "delete_sitemap": sitemap,
+        }
+        env = {"GSC_ALLOW_WRITE": "true", "GSC_ALLOW_DESTRUCTIVE": "true"}
+        async with connected(calls, payload={}, env=env) as session:
+            assert set(args) == {t.name for t in (await session.list_tools()).tools}
+            for name, params in args.items():
+                before = len(calls)
+                if name in WRITE_TOOLS:
+                    refusal = await session.call_tool(name, params)
+                    assert refusal.is_error and "confirm" in refusal.content[0].text
+                    params = {**params, "dry_run": True}
+                result = await session.call_tool(name, params)
+                assert not result.is_error and result.structured_content is not None, name
+                if name in WRITE_TOOLS | {"doctor", "get_capabilities"}:
+                    assert len(calls) == before
+                else:
+                    assert len(calls) == before + 1
+
+    async def test_shutdown_closes_both_cached_clients(self, calls):
+        closed = []
+
+        class Transport(httpx.MockTransport):
+            async def aclose(self):
+                await asyncio.sleep(0)
+                closed.append(self)
+
+        opened = []
+
+        def factory(write):
+            transport = Transport(lambda request: httpx.Response(200, json={}))
+            opened.append(transport)
+            return GscClient(FakeCreds(), transport=transport)
+
+        async with connected(calls, env={"GSC_ALLOW_WRITE": "true"}, factory=factory) as session:
+            for name, args in [("list_sites", {}), ("get_site", {"site_url": SITE}),
+                               ("add_site", {"site_url": SITE, "dry_run": True})]:
+                assert not (await session.call_tool(name, args)).is_error
+            assert len(opened) == 2 and not closed
+        assert len(closed) == 2 and set(closed) == set(opened)
+
+    @pytest.mark.parametrize("name,args", [
+        ("get_site", {"site_url": "sc-domain:example.com/path"}),
+        ("get_site", {"site_url": "https:///missing-host"}),
+        ("list_sitemaps", {"sitemap_index": "no-url"}),
+        ("get_sitemap", {"feedpath": "https://bad host/map.xml"}),
+        ("inspect_url", {"inspection_url": "https://"}),
+        ("query_search_analytics", {"start_date": "2025-02-29", "end_date": "2025-03-01"}),
+        ("query_search_analytics_all", {"start_date": "2025-02-01", "end_date": "2025-02-30"}),
+    ])
+    async def test_invalid_inputs_stop_before_http(self, calls, name, args):
+        async with connected(calls) as session:
+            result = await session.call_tool(name, {"site_url": SITE, **args})
+            assert result.is_error and not calls
+            assert not (await session.call_tool("doctor", {})).is_error
+
+    @pytest.mark.parametrize("status", [400, 403])
+    async def test_google_error_preserves_session(self, calls, status):
+        def handler(request):
+            calls.append(request)
+            return httpx.Response(status, json={"error": {"message": "Invalid request"}})
+
+        def factory(write):
+            return GscClient(FakeCreds(), transport=httpx.MockTransport(handler))
+
+        async with connected(calls, factory=factory) as session:
+            result = await session.call_tool("list_sites", {})
+            assert result.is_error and str(status) in result.content[0].text
+            assert len(calls) == 1
+            assert not (await session.call_tool("doctor", {})).is_error
+
     async def test_tool_list_matches_plan(self, calls):
         async with connected(calls) as session:
             tools = await session.list_tools()

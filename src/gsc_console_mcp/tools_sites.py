@@ -8,7 +8,11 @@ need the destructive gate even for dry-run previews.
 
 from __future__ import annotations
 
-from typing import Any, TypedDict
+from typing import Any
+
+from typing_extensions import TypedDict
+
+from .validation import is_http_url
 
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
@@ -107,8 +111,13 @@ def _check_site_url(site_url: str) -> None:
     """Reject malformed siteUrls before any HTTP call, with a fix-it message."""
     from mcp.server.mcpserver.exceptions import ToolError
 
-    ok = site_url.startswith("sc-domain:") or site_url.startswith("https://") or site_url.startswith("http://")
-    if not ok or len(site_url) <= len("sc-domain:"):
+    if site_url.startswith("sc-domain:"):
+        labels = site_url.removeprefix("sc-domain:").split(".")
+        ok = all(label and label.replace("-", "").isalnum()
+                 and not label.startswith("-") and not label.endswith("-") for label in labels)
+    else:
+        ok = is_http_url(site_url)
+    if not ok:
         raise ToolError(
             f"Invalid siteUrl {site_url!r}: expected a domain property "
             "(sc-domain:example.com) or a URL-prefix property (https://www.example.com/)."

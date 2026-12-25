@@ -12,6 +12,19 @@ READONLY_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
 WRITE_SCOPE = "https://www.googleapis.com/auth/webmasters"
 
 
+@pytest.mark.parametrize("content", ["null", "[]", "{}", "{"])
+def test_malformed_key_is_config_error(tmp_path, content):
+    key = tmp_path / "invalid.json"
+    key.write_text(content, encoding="utf-8")
+    with pytest.raises(auth.AuthConfigError, match="service-account"):
+        auth.load_credentials(str(key), write=False)
+
+
+def test_directory_instead_of_key_is_config_error(tmp_path):
+    with pytest.raises(auth.AuthConfigError, match="service-account"):
+        auth.load_credentials(str(tmp_path), write=False)
+
+
 def _sa_info() -> dict:
     """Build a synthetic service-account JSON dict with a throwaway RSA key."""
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)

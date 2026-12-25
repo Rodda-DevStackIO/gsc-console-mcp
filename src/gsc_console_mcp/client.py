@@ -16,6 +16,7 @@ retry (Review Focus #2).
 from __future__ import annotations
 
 import asyncio
+import threading
 from typing import Any, Mapping
 from urllib.parse import quote
 
@@ -73,6 +74,8 @@ class GscClient:
         backoff_base: float = 0.5,
     ):
         self._credentials = credentials
+        self._auth_queue = asyncio.Lock()
+        self._auth_lock = threading.Lock()
         self._backoff_base = backoff_base
         self._http = httpx.AsyncClient(
             transport=transport,
@@ -84,6 +87,17 @@ class GscClient:
 
     # -- core request machinery -----------------------------------------
 
+    def _headers(self, rejected: str | None) -> dict[str, str]:
+        # Hold the lock in the worker: cancellation cannot interrupt a
+        # synchronous refresh and leave another worker mutating the token.
+        with self._auth_lock:
+            # A concurrent request may already have replaced the rejected token.
+            if rejected is not None and rejected == f"Bearer {self._credentials.token}":
+                import google.auth.transport.requests
+
+                self._credentials.refresh(google.auth.transport.requests.Request())
+            return bearer_header(self._credentials)
+
     async def _do(
         self,
         method: str,
@@ -93,33 +107,41 @@ class GscClient:
         json: Any | None = None,
     ) -> dict:
         refreshed = False
+        rejected = None
         attempt = 0
         while True:
+            # Queue callers on the loop so cancellation can remove waiters
+            # before they submit more synchronous refresh work.
+            async with self._auth_queue:
+                headers = await asyncio.to_thread(self._headers, rejected)
+            rejected = None
             response = await self._http.request(
                 method,
                 url,
                 params=dict(params) if params else None,
                 json=json,
-                headers=bearer_header(self._credentials),
+                headers=headers,
             )
-            if response.status_code == 401 and not refreshed:
-                # One forced refresh, one retry (Review Focus #2).
-                # NOTE: Credentials.valid is a read-only property on real
-                # google-auth credentials — force the refresh directly.
+            status = response.status_code
+            if status == 401 and not refreshed:
                 refreshed = True
-                import google.auth.transport.requests
-
-                self._credentials.refresh(google.auth.transport.requests.Request())
+                rejected = headers["Authorization"]
                 continue
-            if response.status_code in (429, 500, 502, 503, 504) and attempt < MAX_RETRIES:
+            if (status == 429 or 500 <= status < 600) and attempt < MAX_RETRIES:
                 attempt += 1
                 await asyncio.sleep(self._backoff_base * (2 ** (attempt - 1)))
                 continue
-            if response.status_code >= 400:
-                raise GscApiError(response.status_code, response.text, method, url)
+            if not 200 <= status < 300:
+                raise GscApiError(status, response.text, method, url)
             if not response.content:
                 return {}
-            return response.json()
+            try:
+                result = response.json()
+            except ValueError as exc:
+                raise GscApiError(status, response.text, method, url) from exc
+            if not isinstance(result, dict):
+                raise GscApiError(status, response.text, method, url)
+            return result
 
     # -- sites ------------------------------------------------------------
 

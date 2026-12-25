@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import time
-from typing import Any, Callable, Literal, TypedDict
+import math
+from typing import Any, Callable, Literal
+
+from typing_extensions import TypedDict
 
 from .client import GscClient
 
@@ -50,55 +52,51 @@ async def query_search_analytics_all(
     Returns ``{"rows": [...], "truncated": bool, "pages_fetched": int}``.
     Stops on: a short page (complete — truncated=False), ``max_rows``
     reached (truncated=True), ``timeout_s`` elapsed (truncated=True,
-    partial rows kept), or cancellation via ``report_progress`` raising
-    ``asyncio.CancelledError`` (truncated=True, rows so far kept).
+    completed pages kept), or cancellation during a request or progress
+    callback (truncated=True, completed pages kept). A zero timeout allows
+    one page. Requires a positive integer cap and finite nonnegative timeout.
     """
+    if type(max_rows) is not int or max_rows <= 0:
+        raise ValueError("max_rows must be a positive integer")
+    if type(timeout_s) not in (int, float) or not math.isfinite(timeout_s) or timeout_s < 0:
+        raise ValueError("timeout_s must be finite and nonnegative")
+
     rows: list[dict] = []
-    start_row = 0
     pages = 0
-    deadline = time.monotonic() + timeout_s
-    truncated = False
-
-    while True:
-        remaining = max_rows - len(rows)
-        page_limit = min(PAGE_SIZE, remaining)
-        result = await client.query_search_analytics(
-            site_url,
-            start_date=start_date,
-            end_date=end_date,
-            dimensions=dimensions,
-            search_type=search_type,
-            dimension_filter_groups=dimension_filter_groups,
-            row_limit=page_limit,
-            start_row=start_row,
-        )
-        page_rows = result.get("rows", [])
-        rows.extend(page_rows)
-        pages += 1
-        start_row += len(page_rows)
-        if report_progress is not None:
-            try:
-                result_cb = report_progress(pages, len(rows))
-                if inspect.isawaitable(result_cb):
-                    await result_cb
-            except asyncio.CancelledError:
-                # MCP cancellation: roll back the in-flight page and stop
-                # with the rows completed so far (truncated=True).
-                before = len(rows) - len(page_rows)
-                rows = rows[:before]
-                pages -= 1
-                truncated = True
-                break
-        if len(page_rows) < page_limit:
-            break  # exhausted — not truncated
-        if len(rows) >= max_rows:
-            truncated = True
-            break
-        if time.monotonic() >= deadline:
-            truncated = True
-            break
-
-    if len(rows) > max_rows:
-        rows = rows[:max_rows]
-        truncated = True
+    truncated = True
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout_s
+    budget = asyncio.timeout_at(deadline if timeout_s else None)
+    try:
+        async with budget:
+            while len(rows) < max_rows:
+                page_limit = min(PAGE_SIZE, max_rows - len(rows))
+                result = await client.query_search_analytics(
+                    site_url,
+                    start_date=start_date,
+                    end_date=end_date,
+                    dimensions=dimensions,
+                    search_type=search_type,
+                    dimension_filter_groups=dimension_filter_groups,
+                    row_limit=page_limit,
+                    start_row=len(rows),
+                )
+                page_rows = result.get("rows", [])[:page_limit]
+                if report_progress is not None:
+                    result_cb = report_progress(pages + 1, len(rows) + len(page_rows))
+                    if inspect.isawaitable(result_cb):
+                        await result_cb
+                # Commit only after progress succeeds, so cancellation needs no rollback.
+                rows.extend(page_rows)
+                pages += 1
+                if len(page_rows) < page_limit:
+                    truncated = False
+                    break
+                if loop.time() >= deadline:
+                    break
+    except asyncio.CancelledError:
+        pass  # Return the completed pages.
+    except TimeoutError:
+        if not budget.expired():
+            raise  # An independent client or callback failure.
     return {"rows": rows, "truncated": truncated, "pages_fetched": pages}

@@ -101,8 +101,15 @@ def load_credentials(path: str | None, *, write: bool) -> "google.oauth2.service
         creds = service_account.Credentials.from_service_account_file(source, scopes=scopes)
     except FileNotFoundError:
         raise AuthConfigError(f"Credentials file not found: {source!r}") from None
-    except (ValueError, KeyError) as exc:
-        raise AuthConfigError(f"Cannot parse service-account key {source!r}: {exc}") from exc
+    except OSError as exc:
+        raise AuthConfigError(
+            f"Cannot read service-account key. Set {CREDENTIALS_ENV} to a readable JSON file."
+        ) from exc
+    except (ValueError, KeyError, AttributeError, TypeError) as exc:
+        # Non-object JSON can fail inside google-auth when it reads mapping keys.
+        raise AuthConfigError(
+            f"Cannot parse service-account key. Set {CREDENTIALS_ENV} to a valid JSON key file."
+        ) from exc
     return creds
 
 

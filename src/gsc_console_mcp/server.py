@@ -13,8 +13,10 @@ by GSC_ALLOW_WRITE / GSC_ALLOW_DESTRUCTIVE env flags.
 
 from __future__ import annotations
 
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Callable
 
+from anyio import CancelScope
 from mcp.server.mcpserver import MCPServer
 
 from . import __version__, auth, tools_registry, tools_sitemaps, tools_sites
@@ -77,7 +79,20 @@ def create_server(client_factory: Callable[[bool], GscClient] | None = None) -> 
                 cache[write] = GscClient(creds)
         return cache[write]
 
+    @asynccontextmanager
+    async def lifespan(server):
+        try:
+            yield
+        finally:
+            # A disconnected client can already have cancelled the server task.
+            with CancelScope(shield=True):
+                async with AsyncExitStack() as cleanup:
+                    for client in cache.values():
+                        cleanup.push_async_callback(client.aclose)
+                    cache.clear()
+
     mcp = MCPServer(
+        lifespan=lifespan,
         name="gsc-console-mcp",
         version=__version__,
         instructions=_INSTRUCTIONS,

@@ -10,8 +10,8 @@ methods Google actually exposes — no invented reports, no opinions
 buried in tool names. Works with Claude Desktop / Claude Code, Cursor,
 Codex CLI, OpenCode, Windsurf, VS Code and any other MCP client over
 stdio. Service-account auth (no browser OAuth dance), and a **two-gate
-permission model** so an AI agent can never write to your Search
-Console without your explicit per-action approval.
+permission model**. Writes are disabled by default. Enable them only
+with a client configured to request human approval for each write.
 
 > Not affiliated with Google. "Google Search Console" is a trademark of Google LLC.
 
@@ -206,11 +206,10 @@ Gate 2 — user approval (you, per action)
 
 - **Env flags** (`GSC_ALLOW_WRITE`, `GSC_ALLOW_DESTRUCTIVE`) are the
   operator's capability switch for the session — default **off**.
-- **`confirm=true`** records *your* approval of that one action. The
-  server cannot verify you were actually asked, but it makes acting on
-  the agent's own initiative structurally impossible: without
-  `confirm` the call is refused before any HTTP happens, and the
-  refusal text instructs the model to ask the user.
+- **`confirm=true`** is the caller's assertion that you approved the action.
+  The server requires it for each write but cannot verify human consent.
+  Require per-call approval in your MCP client. If your client cannot
+  enforce that, leave writes disabled.
 - **`dry_run=true`** needs no approval — it returns the exact HTTP
   request with zero network calls. It is the preview you see *before*
   being asked.

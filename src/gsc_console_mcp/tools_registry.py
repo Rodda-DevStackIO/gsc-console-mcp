@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Any, TypedDict
+from datetime import date
+from typing import Any
+
+from typing_extensions import TypedDict
 
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -21,6 +24,7 @@ from .mcp_errors import guarded
 from .tools_analytics import Filter, query_search_analytics_all
 from .tools_inspection import inspect_urls
 from .tools_sites import _check_site_url
+from .validation import is_http_url
 
 _READ = ToolAnnotations(read_only_hint=True, open_world_hint=True)
 _LOCAL = ToolAnnotations(read_only_hint=True, open_world_hint=False)
@@ -69,14 +73,18 @@ class CapabilitiesResult(TypedDict):
 
 def _check_dates(start_date: str, end_date: str) -> None:
     for name, value in (("start_date", start_date), ("end_date", end_date)):
-        if not _DATE_RE.match(value or ""):
+        if not _DATE_RE.fullmatch(value):
             raise ToolError(f"Invalid {name} {value!r}: expected YYYY-MM-DD (e.g. 2026-12-01).")
+        try:
+            date.fromisoformat(value)
+        except ValueError as exc:
+            raise ToolError(f"Invalid {name} {value!r}: expected a real calendar date.") from exc
     if start_date > end_date:
         raise ToolError(f"start_date {start_date} is after end_date {end_date}.")
 
 
 def _check_http_url(url: str, field: str) -> None:
-    if not (url.startswith("http://") or url.startswith("https://")):
+    if not is_http_url(url):
         raise ToolError(f"Invalid {field} {url!r}: expected a fully-qualified URL (https://…).")
 
 

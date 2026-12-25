@@ -7,7 +7,9 @@ for dry-run previews.
 
 from __future__ import annotations
 
-from typing import Any, TypedDict
+from typing import Any
+
+from typing_extensions import TypedDict
 
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
@@ -15,6 +17,7 @@ from mcp.types import ToolAnnotations
 from . import auth
 from .mcp_errors import guarded
 from .tools_sites import _check_site_url
+from .validation import is_http_url
 
 
 class SitemapResult(TypedDict):
@@ -34,7 +37,7 @@ _DELETE = ToolAnnotations(
 def _check_feedpath(feedpath: str) -> None:
     from mcp.server.mcpserver.exceptions import ToolError
 
-    if not (feedpath.startswith("http://") or feedpath.startswith("https://")):
+    if not is_http_url(feedpath):
         raise ToolError(
             f"Invalid feedpath {feedpath!r}: expected the full sitemap URL, "
             "e.g. https://www.example.com/sitemap.xml"
@@ -53,6 +56,8 @@ def register(mcp: MCPServer, get_client) -> None:
     @guarded
     async def list_sitemaps(site_url: str, sitemap_index: str | None = None) -> SitemapResult:
         _check_site_url(site_url)
+        if sitemap_index is not None and not is_http_url(sitemap_index):
+            raise ValueError("Invalid sitemap_index: expected the full sitemap index URL.")
         client = get_client(False)
         data = await client.list_sitemaps(site_url, sitemap_index=sitemap_index)
         return {"endpoint": "sitemaps.list", "data": data}
