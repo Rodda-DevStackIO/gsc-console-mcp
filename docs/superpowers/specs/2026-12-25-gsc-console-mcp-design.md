@@ -37,11 +37,19 @@ needed for day-to-day use.
    (auto-paginates 25,000-row chunks until exhausted) and
    `inspect_urls` (concurrent batch over `inspect`, capped, with
    per-URL error capture). Plus local-only `get_capabilities`/`doctor`.
-3. **Safety gates equal to (or stricter than) the incumbent.** Write
-   tools require `GSC_ALLOW_WRITE=true`, support `dry_run` returning
-   the exact request, and deletes additionally require
-   `GSC_ALLOW_DESTRUCTIVE=true`. Reads default to the
-   `webmasters.readonly` scope; writes mint a `webmasters`-scoped token.
+3. **Safety gates equal to (or stricter than) the incumbent — two
+   layers (owner-required, 2026-12-25).** Write tools require
+   `GSC_ALLOW_WRITE=true` (deletes additionally
+   `GSC_ALLOW_DESTRUCTIVE=true`, dry-run included) **and**, for every
+   non-dry_run call, per-action user approval: the tool refuses unless
+   `confirm=true` is passed, which the agent may only set after asking
+   the user and receiving a yes. The env flags are the operator's
+   capability switch; `confirm` records the human's decision for that
+   one action — an agent cannot execute a write on its own initiative.
+   `dry_run=true` previews the exact request with zero network calls and
+   needs no approval (it is the preview shown *before* asking). Reads
+   default to the `webmasters.readonly` scope; writes mint a
+   `webmasters`-scoped token.
 4. **Service-account only (v1, owner-decided).** `GSC_CREDENTIALS_PATH`
    points at the existing service-account JSON key; tokens are minted
    with google-auth. No OAuth `auth` command, no browser flow, no
@@ -111,10 +119,12 @@ Decisions grounded in the Model Context Protocol specification:
    (FastMCP handles these). Batch inspection reports per-URL errors
    inside its result, never as a whole-call failure.
 4. **Logging discipline.** Nothing is ever written to stdout (stdio
-   transport). Diagnostics go through the MCP `logging` capability
-   (`ctx.info/warning/error`) or stderr; the server declares the
-   `logging` capability and a `tools` capability only. No prompts,
-   no resources in v1 (no GSC API primitive for them).
+   transport). Diagnostics would go through the MCP `logging`
+   capability or stderr. Platform note (reviewer, 2026-12-25): mcp
+   2.4.1 deprecates the `logging` capability for the 2026-07-28
+   protocol (SEP-2577), so the real server declares `tools` only; the
+   implementation never logs, so impact is nil. No prompts, no
+   resources in v1 (no GSC API primitive for them).
 5. **Long-running calls.** The paginated analytics helper and batch
    inspection accept the MCP context and emit `notifications/progress`
    (pages fetched / URLs done) when the client supplies a progress

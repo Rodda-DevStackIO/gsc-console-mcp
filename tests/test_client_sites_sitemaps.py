@@ -194,6 +194,62 @@ class TestRetriesAndErrors:
         assert calls["n"] == 2
         assert creds.refreshes == 1
 
+    async def test_401_recovers_with_real_service_account_credentials(self, monkeypatch):
+        """Critical fix regression: the 401 branch must force-refresh real
+        google-auth credentials (whose `valid` is a read-only property) and
+        retry — not crash on property assignment."""
+        import json as _json
+        from datetime import datetime, timedelta, timezone
+
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from google.oauth2 import service_account
+
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        pem = key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption(),
+        ).decode()
+        creds = service_account.Credentials.from_service_account_info(
+            {
+                "type": "service_account",
+                "project_id": "p",
+                "private_key_id": "k",
+                "private_key": pem,
+                "client_email": "t@p.iam.gserviceaccount.com",
+                "client_id": "1",
+                "token_uri": "https://oauth2.googleapis.com/token",
+            },
+            scopes=["https://www.googleapis.com/auth/webmasters.readonly"],
+        )
+        # Pre-set a valid-looking token/expiry so the first bearer_header()
+        # does not attempt a real network refresh.
+        creds.token = "initial-token"
+        creds.expiry = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=1)
+
+        state = {"n": 0, "refreshed": 0}
+
+        def fake_refresh(request=None):
+            state["refreshed"] += 1
+            creds.token = "refreshed-token"
+            creds.expiry = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=1)
+
+        monkeypatch.setattr(creds, "refresh", fake_refresh)
+
+        def handler(request):
+            state["n"] += 1
+            if state["n"] == 1:
+                return httpx.Response(401, json={"error": {"message": "invalid token"}})
+            assert request.headers["Authorization"] == "Bearer refreshed-token"
+            return httpx.Response(200, json={"ok": True})
+
+        c = GscClient(creds, transport=httpx.MockTransport(handler), backoff_base=0.0)
+        result = await c.list_sites()
+        assert result == {"ok": True}
+        assert state["refreshed"] == 1
+        assert state["n"] == 2
+
     async def test_retries_are_capped(self):
         calls = {"n": 0}
 
@@ -205,4 +261,5 @@ class TestRetriesAndErrors:
         with pytest.raises(GscApiError):
             await c.list_sites()
         assert len(seen) == 4  # initial + 3 retries
+
 

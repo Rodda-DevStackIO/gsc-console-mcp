@@ -74,14 +74,23 @@ def register(mcp: MCPServer, get_client) -> None:
     @mcp.tool(
         name="submit_sitemap",
         title="Submit or resubmit a sitemap",
-        description="PUT /webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath} — submit a sitemap for processing. WRITE: requires GSC_ALLOW_WRITE=true. Idempotent. dry_run=true returns the exact request without sending it.",
+        description=(
+            "PUT /webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath} — submit a sitemap for "
+            "processing. WRITE. Requires GSC_ALLOW_WRITE=true AND explicit user approval: "
+            "ASK the user first, then pass confirm=true only after they say yes. Idempotent. "
+            "dry_run=true previews the exact request (no approval needed, changes nothing)."
+        ),
         annotations=_SUBMIT,
     )
     @guarded
-    async def submit_sitemap(site_url: str, feedpath: str, dry_run: bool = False) -> SitemapResult:
+    async def submit_sitemap(
+        site_url: str, feedpath: str, dry_run: bool = False, confirm: bool = False
+    ) -> SitemapResult:
         auth.require_write()
         _check_site_url(site_url)
         _check_feedpath(feedpath)
+        if not dry_run:
+            auth.require_confirm(confirm, "submit_sitemap", feedpath)
         client = get_client(True)
         data = await client.submit_sitemap(site_url, feedpath, dry_run=dry_run)
         return {"endpoint": "sitemaps.submit", "data": data}
@@ -89,14 +98,24 @@ def register(mcp: MCPServer, get_client) -> None:
     @mcp.tool(
         name="delete_sitemap",
         title="Remove a sitemap submission",
-        description="DELETE /webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath} — unsubmit a sitemap (already-indexed pages stay indexed). DESTRUCTIVE WRITE: requires GSC_ALLOW_WRITE=true AND GSC_ALLOW_DESTRUCTIVE=true (dry-run included). Idempotent.",
+        description=(
+            "DELETE /webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath} — unsubmit a sitemap "
+            "(already-indexed pages stay indexed). DESTRUCTIVE WRITE. Requires "
+            "GSC_ALLOW_WRITE=true AND GSC_ALLOW_DESTRUCTIVE=true (dry-run included) AND "
+            "explicit user approval: ASK the user first, then pass confirm=true only after "
+            "they say yes. Idempotent."
+        ),
         annotations=_DELETE,
     )
     @guarded
-    async def delete_sitemap(site_url: str, feedpath: str, dry_run: bool = False) -> SitemapResult:
+    async def delete_sitemap(
+        site_url: str, feedpath: str, dry_run: bool = False, confirm: bool = False
+    ) -> SitemapResult:
         auth.require_write(destructive=True)
         _check_site_url(site_url)
         _check_feedpath(feedpath)
+        if not dry_run:
+            auth.require_confirm(confirm, "delete_sitemap", feedpath)
         client = get_client(True)
         data = await client.delete_sitemap(site_url, feedpath, dry_run=dry_run)
         return {"endpoint": "sitemaps.delete", "data": data}

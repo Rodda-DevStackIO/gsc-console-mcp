@@ -11,6 +11,7 @@ data (Review Focus #3).
 from __future__ import annotations
 
 import asyncio
+import inspect
 import time
 from typing import Any, Callable, Literal, TypedDict
 
@@ -77,11 +78,14 @@ async def query_search_analytics_all(
         start_row += len(page_rows)
         if report_progress is not None:
             try:
-                report_progress(pages, len(rows))
+                result_cb = report_progress(pages, len(rows))
+                if inspect.isawaitable(result_cb):
+                    await result_cb
             except asyncio.CancelledError:
                 # MCP cancellation: roll back the in-flight page and stop
                 # with the rows completed so far (truncated=True).
-                rows = rows[: -len(page_rows)]
+                before = len(rows) - len(page_rows)
+                rows = rows[:before]
                 pages -= 1
                 truncated = True
                 break

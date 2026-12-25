@@ -35,6 +35,16 @@ class WriteGateError(Exception):
     """A mutating tool was called without the required env gate(s)."""
 
 
+class ConfirmationRequiredError(Exception):
+    """A mutating tool was called without per-action user approval.
+
+    The env flags are the operator's capability switch for the session;
+    ``confirm=true`` on the call records that the user approved THIS
+    action after the agent asked. Without it the action does not happen —
+    the human decision is the gate.
+    """
+
+
 def env_flag(name: str) -> bool:
     """True iff the env var holds one of {"1", "true"} (case-insensitive)."""
     return (os.environ.get(name) or "").strip().lower() in _TRUTHY
@@ -54,6 +64,22 @@ def require_write(destructive: bool = False) -> None:
         raise WriteGateError(
             f"Refusing to run: destructive operation requires "
             f"{DESTRUCTIVE_FLAG_ENV}=true (dry-run previews included)."
+        )
+
+
+def require_confirm(confirm: bool, action: str, target: str) -> None:
+    """Per-action user-approval gate for mutating tools (non-dry_run only).
+
+    Raises ConfirmationRequiredError with ask-first instructions unless the
+    caller passes confirm=True — which should only happen after the agent
+    asked the user and they approved.
+    """
+    if not confirm:
+        raise ConfirmationRequiredError(
+            f"Refusing to execute: {action} on {target} is a WRITE/DESTRUCTIVE action. "
+            "Ask the user for explicit permission first, then call again with "
+            "confirm=true only after they approve. (Use dry_run=true to preview "
+            "the exact request without acting.)"
         )
 
 

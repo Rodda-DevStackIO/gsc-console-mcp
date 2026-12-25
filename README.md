@@ -46,6 +46,25 @@ JobPosting/Video content, and ordinary tool pages are not eligible.
 tool supports `dry_run=true`, which returns the exact HTTP request with
 zero network calls.
 
+## The two write gates (permission model)
+
+Writes are gated **twice**, so the human is always in the loop:
+
+1. **Operator switch (env, per session):** `GSC_ALLOW_WRITE=true` /
+   `GSC_ALLOW_DESTRUCTIVE=true`. Off by default; you control these in
+   your MCP client config.
+2. **User approval (per action):** even with the env switches on, every
+   non-dry_run write requires `confirm=true` on the call. The protocol
+   is ask-first: the agent uses `dry_run=true` to preview the exact
+   request, **asks you** whether to perform the action, and only passes
+   `confirm=true` after you say yes. Without it the call is refused
+   (`isError` with instructions) — no HTTP happens.
+
+So an AI agent deciding on its own to write cannot: the env flag alone
+is not authorization, and the refusal text tells the model to ask the
+user. Responsibility for an executed action sits with the human who
+approved it.
+
 **Quotas to respect:** URL Inspection is 2,000 calls/day per property
 (600/min) — `inspect_urls` caps concurrency at 10 and 200 URLs per call;
 chunk big lists. Analytics rows cap at 25,000 per request; the `_all`
@@ -81,8 +100,10 @@ or replacing** the incumbent `gsc` entry is your install-time choice:
   "command": ["uv", "run", "--directory", "C:/path/to/gsc-console-mcp", "gsc-console-mcp"],
   "environment": {
     "GSC_CREDENTIALS_PATH": "C:/path/to/service-account.json",
-    "GSC_ALLOW_WRITE": "false",        // "true" to enable write tools
-    "GSC_ALLOW_DESTRUCTIVE": "false"   // "true" to also enable deletes
+    "GSC_ALLOW_WRITE": "false",        // "true" = operator switch for writes
+    "GSC_ALLOW_DESTRUCTIVE": "false"   // "true" = also deletes; every
+                                       // non-dry_run call still needs
+                                       // confirm=true after you approve
   }
 }
 ```

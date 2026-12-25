@@ -63,13 +63,20 @@ def register(mcp: MCPServer, get_client) -> None:
     @mcp.tool(
         name="add_site",
         title="Add a Search Console property",
-        description="PUT /webmasters/v3/sites/{siteUrl} — add a property to the account. WRITE: requires GSC_ALLOW_WRITE=true. Idempotent (re-adding is a no-op). dry_run=true returns the exact request without sending it.",
+        description=(
+            "PUT /webmasters/v3/sites/{siteUrl} — add a property to the account. WRITE. "
+            "Requires GSC_ALLOW_WRITE=true AND explicit user approval: ASK the user first, "
+            "then pass confirm=true only after they say yes. Idempotent. "
+            "dry_run=true previews the exact request (no approval needed, changes nothing)."
+        ),
         annotations=_ADD,
     )
     @guarded
-    async def add_site(site_url: str, dry_run: bool = False) -> SiteResult:
+    async def add_site(site_url: str, dry_run: bool = False, confirm: bool = False) -> SiteResult:
         auth.require_write()
         _check_site_url(site_url)
+        if not dry_run:
+            auth.require_confirm(confirm, "add_site", site_url)
         client = get_client(True)
         data = await client.add_site(site_url, dry_run=dry_run)
         return {"endpoint": "sites.add", "data": data}
@@ -77,13 +84,20 @@ def register(mcp: MCPServer, get_client) -> None:
     @mcp.tool(
         name="delete_site",
         title="Remove a Search Console property",
-        description="DELETE /webmasters/v3/sites/{siteUrl} — remove a property from the account. DESTRUCTIVE WRITE: requires GSC_ALLOW_WRITE=true AND GSC_ALLOW_DESTRUCTIVE=true (dry-run included). Idempotent.",
+        description=(
+            "DELETE /webmasters/v3/sites/{siteUrl} — remove a property from the account. "
+            "DESTRUCTIVE WRITE. Requires GSC_ALLOW_WRITE=true AND GSC_ALLOW_DESTRUCTIVE=true "
+            "(dry-run included) AND explicit user approval: ASK the user first, then pass "
+            "confirm=true only after they say yes. Idempotent."
+        ),
         annotations=_DELETE,
     )
     @guarded
-    async def delete_site(site_url: str, dry_run: bool = False) -> SiteResult:
+    async def delete_site(site_url: str, dry_run: bool = False, confirm: bool = False) -> SiteResult:
         auth.require_write(destructive=True)
         _check_site_url(site_url)
+        if not dry_run:
+            auth.require_confirm(confirm, "delete_site", site_url)
         client = get_client(True)
         data = await client.delete_site(site_url, dry_run=dry_run)
         return {"endpoint": "sites.delete", "data": data}

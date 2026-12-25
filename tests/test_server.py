@@ -194,6 +194,62 @@ class TestGates:
             assert "GSC_ALLOW_DESTRUCTIVE" in res.content[0].text
             assert calls == []
 
+    async def test_write_without_confirm_is_iserror_naming_confirm_and_user(self, calls):
+        """Owner-requested permission model: env flag alone is not enough —
+        the agent must have asked the user and pass confirm=true."""
+        async with connected(calls, env={"GSC_ALLOW_WRITE": "true"}) as session:
+            res = await session.call_tool(
+                "submit_sitemap", {"site_url": SITE, "feedpath": "https://www.devstackio.com/sitemap.xml"}
+            )
+            assert res.is_error is True
+            text = res.content[0].text
+            assert "confirm" in text.lower()
+            assert "user" in text.lower()
+            assert calls == []
+
+    async def test_write_with_confirm_executes(self, calls):
+        async with connected(calls, env={"GSC_ALLOW_WRITE": "true"}) as session:
+            res = await session.call_tool(
+                "submit_sitemap",
+                {"site_url": SITE, "feedpath": "https://www.devstackio.com/sitemap.xml", "confirm": True},
+            )
+            assert res.is_error is False
+            assert len(calls) == 1
+            assert calls[0].method == "PUT"
+
+    async def test_add_site_without_confirm_refuses(self, calls):
+        async with connected(calls, env={"GSC_ALLOW_WRITE": "true"}) as session:
+            res = await session.call_tool("add_site", {"site_url": SITE})
+            assert res.is_error is True
+            assert "confirm" in res.content[0].text.lower()
+            assert calls == []
+
+    async def test_delete_needs_destructive_env_and_confirm(self, calls):
+        env = {"GSC_ALLOW_WRITE": "true", "GSC_ALLOW_DESTRUCTIVE": "true"}
+        async with connected(calls, env=env) as session:
+            res = await session.call_tool(
+                "delete_sitemap", {"site_url": SITE, "feedpath": "https://x.test/s.xml"}
+            )
+            assert res.is_error is True
+            assert "confirm" in res.content[0].text.lower()
+            assert calls == []
+            res2 = await session.call_tool(
+                "delete_sitemap",
+                {"site_url": SITE, "feedpath": "https://x.test/s.xml", "confirm": True},
+            )
+            assert res2.is_error is False
+            assert len(calls) == 1
+            assert calls[0].method == "DELETE"
+
+    async def test_validation_reported_before_confirm_refusal(self, calls):
+        """A malformed URL is a fixable input error, not a permission refusal."""
+        async with connected(calls, env={"GSC_ALLOW_WRITE": "true"}) as session:
+            res = await session.call_tool("submit_sitemap", {"site_url": SITE, "feedpath": "nope.xml"})
+            assert res.is_error is True
+            text = res.content[0].text.lower()
+            assert "feedpath" in text
+            assert "confirm" not in text
+
     async def test_submit_dryrun_ok_with_flags_zero_http(self, calls):
         async with connected(calls, env={"GSC_ALLOW_WRITE": "true"}) as session:
             res = await session.call_tool(
@@ -242,6 +298,75 @@ class TestReadTools:
             assert res.is_error is False
             assert len(calls) == 1
             assert calls[0].url.raw_path.decode().endswith("/searchAnalytics/query")
+
+    async def test_query_analytics_all_emits_progress(self, calls):
+        """Review Focus / spec §5: with a client progress token, the
+        paginated helper must emit notifications/progress (Important #2)."""
+        payload = {"rows": [{"keys": ["2026-12-01"], "clicks": 0, "impressions": 1, "ctr": 0.0, "position": 5.0}]}
+        events = []
+
+        async with connected(calls, payload=payload) as session:
+            res = await session.call_tool(
+                "query_search_analytics_all",
+                {"site_url": SITE, "start_date": "2026-12-01", "end_date": "2026-12-07"},
+                progress_callback=lambda p, t, m=None: events.append((p, t)),
+            )
+            assert res.is_error is False
+            assert res.structured_content is not None
+        assert events, "no notifications/progress reached the client"
+
+    async def test_inspect_urls_per_url_error_survives_tool_boundary(self, calls):
+        """Important #3: batch inspection errors are per-URL, never fail
+        the call, and survive the real tool boundary."""
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            import json as _json
+
+            calls.append(request)
+            body = _json.loads(request.content)
+            if body["inspectionUrl"].endswith("/bad"):
+                return httpx.Response(500, json={"error": {"message": "quota"}})
+            return httpx.Response(200, json={"inspectionResult": {"indexStatusResult": {"verdict": "PASS"}}})
+
+        def factory(write: bool) -> GscClient:
+            return GscClient(FakeCreds(), transport=httpx.MockTransport(handler), backoff_base=0.0)
+
+        from gsc_console_mcp.server import create_server as _cs
+
+        server = _cs(client_factory=factory)
+        import anyio
+
+        from mcp import ClientSession
+        from mcp.server.lowlevel.server import InitializationOptions
+        from mcp.shared.memory import create_client_server_memory_streams
+        from mcp.types import LoggingCapability, ServerCapabilities, ToolsCapability
+
+        init_options = InitializationOptions(
+            server_name="gsc-console-mcp",
+            server_version="0.1.0",
+            capabilities=ServerCapabilities(tools=ToolsCapability(), logging=LoggingCapability()),
+        )
+        async with create_client_server_memory_streams() as (client_streams, server_streams):
+            async with anyio.create_task_group() as tg:
+                tg.start_soon(server._lowlevel_server.run, server_streams[0], server_streams[1], init_options)
+                try:
+                    async with ClientSession(client_streams[0], client_streams[1]) as client:
+                        await client.initialize()
+                        res = await client.call_tool(
+                            "inspect_urls",
+                            {
+                                "site_url": SITE,
+                                "urls": ["https://www.devstackio.com/ok", "https://www.devstackio.com/bad"],
+                            },
+                        )
+                        assert res.is_error is False
+                        body = res.structured_content
+                        by_url = {r["url"]: r for r in body["results"]}
+                        assert by_url["https://www.devstackio.com/ok"]["ok"] is True
+                        assert by_url["https://www.devstackio.com/bad"]["ok"] is False
+                        assert "quota" in by_url["https://www.devstackio.com/bad"]["error"]
+                finally:
+                    tg.cancel_scope.cancel()
 
     async def test_inspect_url_roundtrip(self, calls):
         async with connected(calls) as session:

@@ -52,11 +52,15 @@ TOOL_NAMES: list[str] = [
 ]
 
 _INSTRUCTIONS = (
-    "Google Search Console tools. Reads are open-world and read-only; "
-    "writes (add/delete site, submit/delete sitemap) require the operator "
-    "to set GSC_ALLOW_WRITE=true (deletes also GSC_ALLOW_DESTRUCTIVE=true) "
-    "and support dry_run previews. Failures return isError results with "
-    "actionable text — fix the named input or env gate and retry."
+    "Google Search Console tools. Reads are open-world and read-only. "
+    "Writes (add_site, delete_site, submit_sitemap, delete_sitemap) have TWO "
+    "gates: (1) the operator's env switch — GSC_ALLOW_WRITE=true (deletes "
+    "also GSC_ALLOW_DESTRUCTIVE=true); (2) the USER's per-action approval — "
+    "always ASK the user before a write and pass confirm=true only after "
+    "they say yes; the call is refused without it. Use dry_run=true to "
+    "preview the exact request before asking. Failures return isError "
+    "results with actionable text — fix the named input, gate, or missing "
+    "approval and retry."
 )
 
 

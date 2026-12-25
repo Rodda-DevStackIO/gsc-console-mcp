@@ -104,8 +104,12 @@ class GscClient:
             )
             if response.status_code == 401 and not refreshed:
                 # One forced refresh, one retry (Review Focus #2).
+                # NOTE: Credentials.valid is a read-only property on real
+                # google-auth credentials — force the refresh directly.
                 refreshed = True
-                self._credentials.valid = False
+                import google.auth.transport.requests
+
+                self._credentials.refresh(google.auth.transport.requests.Request())
                 continue
             if response.status_code in (429, 500, 502, 503, 504) and attempt < MAX_RETRIES:
                 attempt += 1

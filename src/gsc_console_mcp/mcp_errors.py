@@ -16,10 +16,10 @@ from typing import Any, Callable, Coroutine
 
 from mcp.server.mcpserver.exceptions import ToolError
 
-from .auth import AuthConfigError, WriteGateError
+from .auth import AuthConfigError, ConfirmationRequiredError, WriteGateError
 from .client import GscApiError
 
-_CONVERTIBLE = (GscApiError, AuthConfigError, WriteGateError, ValueError)
+_CONVERTIBLE = (GscApiError, AuthConfigError, WriteGateError, ConfirmationRequiredError, ValueError)
 
 
 def guarded(fn: Callable[..., Coroutine[Any, Any, Any]]) -> Callable[..., Coroutine[Any, Any, Any]]:

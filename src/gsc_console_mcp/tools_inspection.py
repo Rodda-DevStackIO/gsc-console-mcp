@@ -11,6 +11,7 @@ Focus #5). Progress and cancellation mirror the analytics helper.
 from __future__ import annotations
 
 import asyncio
+import inspect
 from typing import Any, Callable
 
 from .client import GscClient, GscApiError
@@ -59,7 +60,9 @@ async def inspect_urls(
                 entry = {"url": url, "ok": False, "error": str(exc)}
             completed.append(entry)
             if report_progress is not None:
-                report_progress(len(completed), total)
+                result_cb = report_progress(len(completed), total)
+                if inspect.isawaitable(result_cb):
+                    await result_cb
 
     try:
         await asyncio.gather(*(one(u) for u in selected))

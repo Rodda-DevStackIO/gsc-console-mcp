@@ -8,7 +8,6 @@ batch). get_capabilities / doctor are local-only (no network).
 
 from __future__ import annotations
 
-import asyncio
 import os
 import re
 from typing import Any, TypedDict
@@ -27,7 +26,6 @@ _READ = ToolAnnotations(read_only_hint=True, open_world_hint=True)
 _LOCAL = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_progress_tasks: set[asyncio.Task] = set()
 
 
 class AnalyticsResult(TypedDict):
@@ -85,39 +83,24 @@ def _check_http_url(url: str, field: str) -> None:
 def _progress_reporter(ctx: Context | None):
     """Wire helper progress callbacks to MCP notifications/progress.
 
-    Returns None when the client supplied no progress token, so the
-    helpers skip reporting entirely. Reporting is best-effort: a failed
-    notification never fails the tool call.
+    The SDK's ``report_progress`` is a documented no-op when the caller
+    supplied no progress token, so no manual token lookup is needed (an
+    earlier attribute-based lookup on the meta TypedDict could never
+    match and silently disabled all progress — reviewer finding #2).
+    The reporter is async and awaited inline by the helpers, so each
+    notification is delivered before the tool proceeds. Reporting is
+    best-effort: a failed notification never fails the tool call.
     """
     if ctx is None:
         return None
-    try:
-        meta = ctx.request_context.meta
-        token = None
-        if meta is not None:
-            token = getattr(meta, "progressToken", None) or getattr(meta, "progress_token", None)
-    except Exception:
-        token = None
-    if token is None:
-        return None
 
-    def report(done: int, total: int) -> None:
+    async def report(done: int, total: int) -> None:
         try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
-            return
-        task = loop.create_task(_safe_report(ctx, done, total))
-        _progress_tasks.add(task)
-        task.add_done_callback(_progress_tasks.discard)
+            await ctx.report_progress(float(done), float(total))
+        except Exception:
+            pass
 
     return report
-
-
-async def _safe_report(ctx: Context, done: int, total: int) -> None:
-    try:
-        await ctx.report_progress(float(done), float(total))
-    except Exception:
-        pass
 
 
 def register(mcp: MCPServer, get_client) -> None:
