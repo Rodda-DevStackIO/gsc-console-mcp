@@ -176,3 +176,51 @@ class GscClient:
         if dry_run:
             return build_request("DELETE", url)
         return await self._do("DELETE", url)
+
+    # -- search analytics ---------------------------------------------------
+
+    async def query_search_analytics(
+        self,
+        site_url: str,
+        *,
+        start_date: str,
+        end_date: str,
+        dimensions: list[str] | None = None,
+        search_type: str = "web",
+        dimension_filter_groups: list | None = None,
+        aggregation_type: str | None = None,
+        data_state: str | None = None,
+        row_limit: int = 25000,
+        start_row: int = 0,
+    ) -> dict:
+        """POST /webmasters/v3/sites/{siteUrl}/searchAnalytics/query
+
+        Full parameter pass-through: ``dimensions`` (incl. ``hour``,
+        ``searchAppearance``), ``search_type`` (web/discover/googleNews/
+        news/image/video), ``data_state`` (all/final/hourly_all),
+        ``aggregation_type``, and dimension filter groups. rowLimit is
+        clamped to the API's 1..25,000 range; None optionals are omitted
+        from the body.
+        """
+        body: dict[str, Any] = {
+            "startDate": start_date,
+            "endDate": end_date,
+            "type": search_type,
+            "rowLimit": max(1, min(int(row_limit), 25000)),
+            "startRow": max(0, int(start_row)),
+        }
+        if dimensions:
+            body["dimensions"] = list(dimensions)
+        if dimension_filter_groups:
+            groups = []
+            for g in dimension_filter_groups:
+                # Accept a ready group ({"filters": [...]}) or a flat filter list.
+                filters = g["filters"] if isinstance(g, dict) and "filters" in g else [g]
+                groups.append({"filters": [dict(f) for f in filters]})
+            body["dimensionFilterGroups"] = groups
+        if aggregation_type:
+            body["aggregationType"] = aggregation_type
+        if data_state:
+            body["dataState"] = data_state
+        url = f"{WEBMASTERS_BASE}/webmasters/v3/sites/{encode_site_url(site_url)}/searchAnalytics/query"
+        return await self._do("POST", url, json=body)
