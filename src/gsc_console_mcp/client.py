@@ -224,3 +224,22 @@ class GscClient:
             body["dataState"] = data_state
         url = f"{WEBMASTERS_BASE}/webmasters/v3/sites/{encode_site_url(site_url)}/searchAnalytics/query"
         return await self._do("POST", url, json=body)
+
+    # -- URL inspection -------------------------------------------------------
+
+    async def inspect_url(
+        self, site_url: str, inspection_url: str, language_code: str = "en-US"
+    ) -> dict:
+        """POST https://searchconsole.googleapis.com/v1/urlInspection/index:inspect
+
+        Returns the ``inspectionResult`` object (index status, coverage,
+        last crawl, canonicals, robots, rich results). The inspection
+        quota is 2,000 calls/day per property (Google docs) — the batch
+        helper caps concurrency, not the daily count; callers track that.
+        """
+        result = await self._do(
+            "POST",
+            f"{SEARCHCONSOLE_BASE}/v1/urlInspection/index:inspect",
+            json={"inspectionUrl": inspection_url, "siteUrl": site_url, "languageCode": language_code},
+        )
+        return result.get("inspectionResult", result)
