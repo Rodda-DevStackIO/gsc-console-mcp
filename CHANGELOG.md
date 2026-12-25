@@ -4,9 +4,15 @@ All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] — 2026-12-25
+
+- Build Linux ARM64 on a native runner and verify five executable formats before publishing SHA256SUMS.
+- Add a local packaging rehearsal, quick start, SEO examples and API coverage table.
+- Add weekly Cargo updates, a setup issue template and draft MCP Registry metadata.
+
 ## [0.1.0] — 2026-12-25
 
-Initial public release.
+Initial Rust tag. The multi-platform release build failed.
 
 ### Added
 
@@ -19,13 +25,13 @@ Initial public release.
   (`GSC_ALLOW_WRITE`, `GSC_ALLOW_DESTRUCTIVE`, default off) plus
   per-action user approval (`confirm=true`, ask-first protocol);
   `dry_run=true` previews with zero HTTP and needs no approval.
-- **MCP spec 2026-07-28 compliance**: ToolAnnotations, `outputSchema`
+- **MCP support**: ToolAnnotations, `outputSchema`
   + `structuredContent` on every tool, tool-execution errors as
   `isError:true` results with actionable text, stdio purity, progress
   notifications and cancellation for long-running tools.
 - **Service-account auth only** (no OAuth flow in v1); readonly scope
   for reads, full scope for gated writes.
-- Full parameter fidelity: all search types, `hour`/`searchAppearance`
+- Search Analytics: search types, `hour`/`searchAppearance`
   dimensions, `dataState`, regex filter operators, 25,000-row
   pagination, `aggregationType`.
 - 401 token-expiry recovery (forced refresh + single retry), bounded
@@ -44,10 +50,7 @@ Initial public release.
 - Community files: CODE_OF_CONDUCT.md (Contributor Covenant 2.1),
   CODEOWNERS, issue templates (bug report / feature request forms),
   pull request template, .editorconfig.
-- Automation: Dependabot (cargo, weekly), release
-  workflow (builds and attaches standalone x64/arm64 binaries for
-  Windows, Linux, macOS to GitHub Releases on `v*` tags, runs the test
-  suite first). Note: GitHub CodeQL does not yet support Rust, so no
-  code-scanning workflow is configured.
+- Automation: weekly GitHub Actions updates and a tag-triggered release workflow.
 
-[0.1.0]: https://github.com/Rodda-DevStackIO/gsc-console-mcp/releases/tag/v0.1.0
+[0.1.1]: https://github.com/Rodda-DevStackIO/gsc-console-mcp/releases/tag/v0.1.1
+[0.1.0]: https://github.com/Rodda-DevStackIO/gsc-console-mcp/tree/v0.1.0

@@ -67,3 +67,13 @@ Use a trusted checkout: this runs the workflow's packaging and validation
 shell commands in a temporary directory. It checks missing, empty and
 mislabelled binaries and compares the checksums against the inputs.
 It does not run GitHub Actions, build the inputs or publish a release.
+
+## MCP Registry preparation
+
+`server.json` is a draft for the [official registry](https://github.com/modelcontextprotocol/registry).
+GitHub releases distribute native binaries independently. Keep both manifest
+versions in sync with `Cargo.toml` and retain the visible `mcp-name` marker
+in the README. Check `cargo package --locked` and validate `server.json`
+against its `$schema`. Registry submission requires a separately approved
+crates.io publication, the rendered README marker, and authorization for
+the GitHub organization namespace. The release workflow does neither publication.

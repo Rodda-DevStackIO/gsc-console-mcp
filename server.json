@@ -1,0 +1,38 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Rodda-DevStackIO/gsc-console-mcp",
+  "title": "Google Search Console MCP",
+  "description": "Query Search Console analytics, inspect URLs and manage sitemaps with a local Rust MCP server.",
+  "repository": {
+    "url": "https://github.com/Rodda-DevStackIO/gsc-console-mcp",
+    "source": "github"
+  },
+  "version": "0.1.1",
+  "packages": [
+    {
+      "registryType": "cargo",
+      "registryBaseUrl": "https://crates.io",
+      "identifier": "gsc-console-mcp",
+      "version": "0.1.1",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "GSC_CREDENTIALS_PATH",
+          "description": "Absolute local path to a Google service-account JSON key. Never paste the key contents.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "GSC_ALLOW_WRITE",
+          "description": "Enable writes only if the client requests human approval for every operation.",
+          "default": "false"
+        },
+        {
+          "name": "GSC_ALLOW_DESTRUCTIVE",
+          "description": "Also allow deletions when writes are enabled.",
+          "default": "false"
+        }
+      ]
+    }
+  ]
+}

@@ -1,25 +1,47 @@
 # gsc-console-mcp
 
+[![Release workflow](https://github.com/Rodda-DevStackIO/gsc-console-mcp/actions/workflows/release.yml/badge.svg?event=push)](https://github.com/Rodda-DevStackIO/gsc-console-mcp/actions/workflows/release.yml)
+[![Latest version](https://img.shields.io/github/v/release/Rodda-DevStackIO/gsc-console-mcp)](https://github.com/Rodda-DevStackIO/gsc-console-mcp/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Rodda-DevStackIO/gsc-console-mcp/total)](https://github.com/Rodda-DevStackIO/gsc-console-mcp/releases)
+[![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-blue)](#install)
 [![CI](https://github.com/Rodda-DevStackIO/gsc-console-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Rodda-DevStackIO/gsc-console-mcp/actions/workflows/ci.yml)
 [![Rust](https://img.shields.io/badge/rust-1.99+-blue)](Cargo.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![MCP](https://img.shields.io/badge/MCP-stdio-green)](https://modelcontextprotocol.io)
 
-**Our own Google Search Console MCP server**, modelled 1:1 on the 10
-methods Google actually exposes — no invented reports, no opinions
-buried in tool names. Works with Claude Desktop / Claude Code, Cursor,
-Codex CLI, OpenCode, Windsurf, VS Code and any other MCP client over
-stdio. Service-account auth (no browser OAuth dance), and a **two-gate
-permission model**. Writes are disabled by default. Enable them only
-with a client configured to request human approval for each write.
+Use Google Search Console from your MCP client to find search queries,
+inspect indexed URLs and check sitemaps. This local Rust server provides
+14 tools over stdio, covering all 10 public Search Console API methods.
+It authenticates with a service account. **Writes are disabled by default.**
 
 > Not affiliated with Google. "Google Search Console" is a trademark of Google LLC.
+
+## Quick start
+
+1. [Install the executable](#install) for your OS and CPU. Verify the checksum.
+2. [Create a service account](#1-create-a-service-account) and grant it access to your property.
+3. [Configure your MCP client](#2-register-it-with-your-mcp-client) with the absolute paths
+   to the executable and the JSON key. Leave both write flags off.
+4. Restart your client and ask: **“Run `doctor`, then list the Search Console properties I can access.”**
+   `doctor` checks local setup; `list_sites` checks Google access. An empty list means
+   you should check which properties are shared with the service-account email.
+
+## Example SEO prompts
+
+Replace `example.com` with a property from `list_sites`. Results depend on your data.
+
+| Ask your client | Expected result |
+|---|---|
+| “For `sc-domain:example.com`, compare the last two complete weeks by query. Rank the ten biggest click losses.” | Query, clicks in each week, and change in clicks. |
+| “Inspect `https://example.com/products/` and compare the declared and Google-selected canonicals.” | Index verdict and the two canonical URLs when available. This checks Google's indexed copy. |
+| “List sitemaps for `sc-domain:example.com` and flag errors.” | Sitemap paths, last download times, warnings and error counts where reported. |
+| “Preview submitting `https://example.com/sitemap.xml` with `dry_run=true`. Stop after the preview.” | A request preview with no change to Search Console. |
 
 ## Why this server?
 
 - **Endpoint fidelity.** One tool per Google API method
   (`sites.*`, `sitemaps.*`, `searchanalytics.query`,
-  `urlInspection.index:inspect`) with full parameter pass-through: all
+  `urlInspection.index:inspect`) with support for
   search types, the `hour` dimension, `dataState`, regex filters,
   25,000-row pagination. Auditable against
   [Google's API docs](https://developers.google.com/webmaster-tools).
@@ -41,8 +63,6 @@ with a client configured to request human approval for each write.
   No Python interpreter, no `uv`, no heavyweight Google SDK. Standalone
   executable — download and run. 67 tests that need no network and no
   credentials.
-- **Measured advantage over the Python prototype:** 77.5% faster cold
-  startup (0.53s vs 2.37s) and 76% less idle memory (19 MB vs 80 MB).
 
 ## Install
 
@@ -82,7 +102,8 @@ cargo build --release --locked
 3. Search Console → your property → **Settings → Users and permissions
    → Add user** → paste the service-account email
    (`name@project.iam.gserviceaccount.com`).
-   - **Owner** if you want write tools; **Reader** for read-only use.
+   - Start with the lowest permission that supports your queries.
+     Grant additional permissions only when needed.
 
 No browser sign-in is ever needed — the key authenticates directly.
 
@@ -175,6 +196,17 @@ Windows note: use forward slashes or escaped backslashes in JSON
 paths; the binary must be on `PATH` or referenced by full path
 (check with `where gsc-console-mcp` / `which gsc-console-mcp`).
 
+## Google Search Console API coverage
+
+| API area | Public methods supported | Read tools | Write tools |
+|---|---:|---|---|
+| Sites | 4 / 4 | `list_sites`, `get_site` | `add_site`, `delete_site` |
+| Sitemaps | 4 / 4 | `list_sitemaps`, `get_sitemap` | `submit_sitemap`, `delete_sitemap` |
+| Search Analytics | 1 / 1 | `query_search_analytics` | — |
+| URL Inspection | 1 / 1 | `inspect_url` | — |
+
+Two helpers handle pagination and batches. Two local diagnostics check capabilities and setup.
+
 ## Tools (14)
 
 | Tool | Google method | Notes |
@@ -204,7 +236,7 @@ paths; the binary must be on `PATH` or referenced by full path
 
 ## Permission model
 
-Writes are gated **twice**, so the human is always in the loop:
+Require human approval in your client for every write. The server checks two conditions:
 
 ```
 AI agent calls submit_sitemap(...)
@@ -241,7 +273,7 @@ Gate 2 — user approval (you, per action)
 |---|---|---|
 | `GSC_CREDENTIALS_PATH` | — (required) | path to the service-account JSON key |
 | `GSC_ALLOW_WRITE` | `false` | operator switch: enables `add_site`, `submit_sitemap` |
-| `GSC_ALLOW_DESTRUCTIVE` | `false` | operator switch: additionally enables `delete_site`, `delete_sitemap` (dry-run included) |
+| `GSC_ALLOW_DESTRUCTIVE` | `false` | additionally required for real `delete_site` and `delete_sitemap` calls |
 
 Values `1`/`true` (case-insensitive) count as enabled.
 
@@ -286,8 +318,12 @@ Design spec and implementation plan live in `docs/superpowers/`.
 
 - The server never writes to stdout except JSON-RPC; logs go to stderr.
 - Credentials are read once at client construction and never logged.
-- Report vulnerabilities via GitHub security advisories or open an
-  issue — see [SECURITY.md](SECURITY.md).
+- [Report vulnerabilities privately](https://github.com/Rodda-DevStackIO/gsc-console-mcp/security/advisories/new).
+  Keep security details out of public issues. See [SECURITY.md](SECURITY.md).
+
+## MCP Registry identifier
+
+`mcp-name: io.github.Rodda-DevStackIO/gsc-console-mcp`
 
 ## License
 
