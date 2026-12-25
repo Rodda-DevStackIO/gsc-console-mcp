@@ -97,8 +97,10 @@ async def check(args, flags, expected, capture=False):
         reference = json.loads((CONTRACT / "tools.json").read_text(encoding="utf-8"))
         assert tools.keys() == (reference.keys() if args.reference else REGISTERED), tools.keys()
         for name, tool in tools.items():
-            for field in ("inputSchema", "outputSchema", "annotations"):
+            for field in ("inputSchema", "outputSchema", "annotations", "title"):
                 assert tool[field] == reference[name][field], (name, field, tool[field])
+            if name in REGISTERED - LOCAL:
+                assert tool["description"] == reference[name]["description"], name
 
         auth = dict(zip(("credentials_path_set", "allow_write", "allow_destructive"), expected))
         results = {

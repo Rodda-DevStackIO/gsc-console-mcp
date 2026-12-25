@@ -167,9 +167,7 @@ async fn wire_cancellation() {
         ..Default::default()
     });
     let (r, e) = f.call(MANY, batch(50), true).await;
-    let r = r.unwrap();
-    assert_eq!(r["count"], 1);
-    assert_eq!(r["truncated"], true);
+    assert!(r.unwrap().is_null());
     assert_eq!(e, [(1, 50)]);
     assert!(f.sent.lock().unwrap().len() <= 11);
 }

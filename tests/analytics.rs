@@ -1,4 +1,7 @@
 mod support;
+use serde_json::{Value, json};
+use std::sync::Arc;
+use support::Fixture;
 
 #[test]
 fn validation() {
@@ -14,6 +17,7 @@ fn validation() {
         "sc-domain:a..b",
         "sc-domain:x-",
         "https:///x",
+        "https:relative/path://example.org",
         "https://x:65536",
         "https://x:bad",
         "https://x y",
@@ -32,9 +36,6 @@ fn validation() {
         assert!(dates(invalid, "2030-01-01").is_err())
     }
 }
-use serde_json::{Value, json};
-use std::sync::Arc;
-use support::Fixture;
 
 const ONE: &str = "query_search_analytics";
 const ALL: &str = "query_search_analytics_all";
@@ -162,14 +163,37 @@ async fn interrupt_pending_page() {
         });
         let start = tokio::time::Instant::now();
         let (r, e) = f.call(ALL, args(json!({})), cancel).await;
-        let r = r.unwrap();
-        assert_eq!(r["truncated"], true);
-        assert_eq!(r["pages_fetched"], 1);
-        assert_eq!(r["rows"].as_array().unwrap().len(), 25000);
+        if !cancel {
+            let r = r.unwrap();
+            assert_eq!(r["truncated"], true);
+            assert_eq!(r["pages_fetched"], 1);
+            assert_eq!(r["rows"].as_array().unwrap().len(), 25000);
+        }
         assert_eq!(e, [(1, 25000)]);
         assert_eq!(f.sent.lock().unwrap().len(), 2);
         assert_eq!(start.elapsed().as_secs(), if cancel { 0 } else { 120 });
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn cancelled_request_retains_first_page() {
+    let f = Arc::new(Fixture {
+        pages: vec![25000],
+        block_after_first: true,
+        ..Default::default()
+    });
+    let p = support::Interrupt::default();
+    let input = serde_json::from_value(args(json!({}))).unwrap();
+    let client = f.client();
+    let (r, ()) = tokio::join!(gsc_console_mcp::analytics::all(&client, input, &p), async {
+        f.blocked.notified().await;
+        p.stop.notify_one();
+    });
+    let r = r.unwrap();
+    assert_eq!(r["truncated"], true);
+    assert_eq!(r["pages_fetched"], 1);
+    assert_eq!(r["rows"].as_array().unwrap().len(), 25000);
+    assert_eq!(f.sent.lock().unwrap().len(), 2);
 }
 
 // cases.json lines 68-69: JSON cannot encode NaN or infinity

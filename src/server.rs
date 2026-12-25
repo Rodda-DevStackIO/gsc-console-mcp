@@ -1,10 +1,13 @@
 use std::{env, sync::Arc};
 
-use crate::client::Client;
+use crate::{Progress, analytics, client::Client, inspection, schemas::*};
 use rmcp::{
     RoleServer, ServerHandler,
     handler::server::router::tool::ToolRouter,
-    model::{CallToolResult, Implementation, JsonObject, ServerCapabilities, ServerConfig},
+    model::{
+        CallToolResult, ContentBlock, Implementation, JsonObject, ProgressNotificationParam,
+        ServerCapabilities, ServerConfig,
+    },
     service::RequestContext,
     tool, tool_handler, tool_router,
 };
@@ -42,8 +45,39 @@ pub struct Server {
     tool_router: ToolRouter<Self>,
 }
 
-fn schema(value: Value) -> Arc<JsonObject> {
-    Arc::new(value.as_object().expect("static schema object").clone())
+#[async_trait::async_trait]
+impl Progress for RequestContext<RoleServer> {
+    async fn cancelled(&self) {
+        self.ct.cancelled().await
+    }
+    async fn report(&self, done: usize, total: usize) {
+        if let Some(token) = self.meta.get_progress_token() {
+            let event = ProgressNotificationParam::new(token, done as f64).with_total(total as f64);
+            let _ = self.peer.notify_progress(event).await;
+        }
+    }
+}
+
+fn decode<T: serde::de::DeserializeOwned>(args: JsonObject) -> Result<T, String> {
+    serde_json::from_value(Value::Object(args)).map_err(|e| format!("Invalid arguments: {e}"))
+}
+
+fn response(result: Result<Value, String>) -> CallToolResult {
+    match result {
+        Ok(value) => CallToolResult::structured(value),
+        Err(error) => CallToolResult::error(vec![ContentBlock::text(error)]),
+    }
+}
+
+async fn cancellable(
+    context: RequestContext<RoleServer>,
+    work: impl Future<Output = Result<Value, String>>,
+) -> CallToolResult {
+    response(tokio::select! {
+        biased;
+        _=context.ct.cancelled()=>Err("Request cancelled".into()),
+        result=work=>result,
+    })
 }
 
 fn no_arguments() -> Arc<JsonObject> {
@@ -69,24 +103,79 @@ impl Server {
         description = "GET /webmasters/v3/sites — all properties the signed-in account can access, with permission levels. Read-only.",
         annotations(read_only_hint = true, open_world_hint = true),
         input_schema = no_arguments(),
-        output_schema = schema(json!({
-            "type": "object", "title": "SiteResult",
-            "properties": {
-                "endpoint": {"type": "string"},
-                "data": {"type": "object", "additionalProperties": true}
-            },
-            "required": ["endpoint", "data"]
-        }))
+        output_schema = data_result("SiteResult")
     )]
     async fn list_sites(&self, context: RequestContext<RoleServer>) -> CallToolResult {
-        tokio::select! {
-            biased;
-            _=context.ct.cancelled()=>CallToolResult::error(vec![rmcp::model::ContentBlock::text("Request cancelled")]),
-            result=self.client.list_sites()=>match result {
-                Ok(result)=>CallToolResult::structured(json!(result)),
-                Err(error)=>CallToolResult::error(vec![rmcp::model::ContentBlock::text(error.to_string())]),
-            }
-        }
+        cancellable(context, async {
+            self.client
+                .list_sites()
+                .await
+                .map(|r| json!(r))
+                .map_err(|e| e.to_string())
+        })
+        .await
+    }
+
+    #[tool(
+        title="Query search performance data",
+        description="POST searchAnalytics.query — clicks/impressions/CTR/position grouped by any dimensions (query, page, country, device, date, hour, searchAppearance), all search types (web/image/video/news/discover/googleNews), filters (contains/equals/notContains/notEquals/includingRegex/excludingRegex), dataState all|final|hourly_all, one page up to 25,000 rows. Use query_search_analytics_all for full exports. Read-only.",
+        annotations(read_only_hint=true,open_world_hint=true),
+        input_schema=analytics_input(false),output_schema=data_result("AnalyticsResult")
+    )]
+    async fn query_search_analytics(
+        &self,
+        args: JsonObject,
+        context: RequestContext<RoleServer>,
+    ) -> CallToolResult {
+        cancellable(context, async {
+            analytics::page(&self.client, decode(args)?).await
+        })
+        .await
+    }
+
+    #[tool(
+        title="Full paginated analytics export",
+        description="Auto-paginates searchAnalytics.query (25,000-row pages) until data is exhausted or a cap stops it. Returns rows, a truncated flag and pages_fetched — truncated means the export stopped early (max_rows/timeout/cancellation), not that the data ended. Read-only.",
+        annotations(read_only_hint=true,open_world_hint=true),
+        input_schema=analytics_input(true),output_schema=export_result()
+    )]
+    async fn query_search_analytics_all(
+        &self,
+        args: JsonObject,
+        context: RequestContext<RoleServer>,
+    ) -> CallToolResult {
+        response(async { analytics::all(&self.client, decode(args)?, &context).await }.await)
+    }
+
+    #[tool(
+        title="Inspect one URL's index status",
+        description="POST urlInspection/index:inspect — index verdict, coverage state, last crawl, page fetch state, robots state, Google vs user canonical, rich results for one URL under the property. Counts against the 2,000/day-per-property inspection quota. Read-only.",
+        annotations(read_only_hint=true,open_world_hint=true),
+        input_schema=single_input(),output_schema=data_result("InspectResult")
+    )]
+    async fn inspect_url(
+        &self,
+        args: JsonObject,
+        context: RequestContext<RoleServer>,
+    ) -> CallToolResult {
+        cancellable(context, async {
+            inspection::single(&self.client, decode(args)?).await
+        })
+        .await
+    }
+
+    #[tool(
+        title="Batch-inspect up to 200 URLs",
+        description="Concurrent batch over urlInspection/index:inspect (default 50 URLs, hard cap 200 per call, 10 concurrent). Per-URL failures are reported inside results and never fail the batch. Counts against the 2,000/day-per-property quota — chunk large lists. Read-only.",
+        annotations(read_only_hint=true,open_world_hint=true),
+        input_schema=batch_input(),output_schema=batch_result()
+    )]
+    async fn inspect_urls(
+        &self,
+        args: JsonObject,
+        context: RequestContext<RoleServer>,
+    ) -> CallToolResult {
+        response(async { inspection::batch(&self.client, decode(args)?, &context).await }.await)
     }
 
     #[tool(
@@ -150,7 +239,7 @@ impl Server {
                 "allow_write": self.diagnostics.allow_write,
                 "allow_destructive": self.diagnostics.allow_destructive
             },
-            "endpoints": ["sites.list"]
+            "endpoints": ["sites.list",analytics::ENDPOINT,inspection::ENDPOINT]
         }))
     }
 }

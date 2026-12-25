@@ -43,6 +43,7 @@ pub struct Fixture {
     pub peak: AtomicUsize,
     pub pages: Vec<usize>,
     pub block_after_first: bool,
+    pub blocked: tokio::sync::Notify,
     pub network_error: bool,
 }
 
@@ -75,6 +76,7 @@ impl Transport for Fixture {
         let _guard = Active(&self.active);
         tokio::task::yield_now().await;
         if self.block_after_first && n > 1 {
+            self.blocked.notify_one();
             std::future::pending::<()>().await;
         }
         if self.network_error {
@@ -155,9 +157,22 @@ impl Fixture {
                     p["total"].as_f64().unwrap() as usize,
                 ));
                 if cancel && events.len() == 1 {
+                    // rmcp suppresses the cancelled response. Synchronize with a new request.
+                    tokio::time::timeout(Duration::from_secs(1), self.blocked.notified())
+                        .await
+                        .unwrap();
                     peer.write_all(b"{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":2,\"reason\":\"stop\"}}\n").await.unwrap();
+                    peer.write_all(b"{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"ping\"}\n")
+                        .await
+                        .unwrap();
                 }
                 continue;
+            }
+            if cancel {
+                assert_eq!(reply["id"], 3);
+                assert_eq!(reply["result"], json!({}));
+                assert_eq!(self.active.load(SeqCst), 0);
+                break Ok(Value::Null);
             }
             assert_eq!(reply["id"], 2);
             assert!(reply.get("error").is_none(), "{reply}");
