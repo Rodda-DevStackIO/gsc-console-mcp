@@ -1,0 +1,178 @@
+"""Thin REST client for the 10 Google Search Console API methods.
+
+Endpoint fidelity lives here: one method per API operation, full
+parameters, nothing invented. Reads and writes share the transport;
+write gating is enforced in the tool layer (``auth.require_write``),
+not here — the client only builds and sends requests.
+
+Error contract (spec §"Error reporting per spec"): non-2xx responses
+raise :class:`GscApiError` with the status and the raw response body
+preserved, so the tool layer can return them as ``isError:true``
+results with actionable text. 429/5xx are retried up to three times
+with exponential backoff; a single 401 forces one token refresh and
+retry (Review Focus #2).
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any, Mapping
+from urllib.parse import quote
+
+import httpx
+
+from .auth import bearer_header
+
+WEBMASTERS_BASE = "https://www.googleapis.com"
+SEARCHCONSOLE_BASE = "https://searchconsole.googleapis.com"
+
+MAX_RETRIES = 3  # extra attempts after the initial request (429/5xx only)
+
+
+class GscApiError(Exception):
+    """A Google API call failed. ``body`` is the raw response text."""
+
+    def __init__(self, status: int, body: str, method: str = "", url: str = ""):
+        self.status = status
+        self.body = body
+        self.method = method
+        self.url = url
+        super().__init__(f"{method} {url} → HTTP {status}: {body[:2000]}")
+
+
+def encode_site_url(site_url: str) -> str:
+    """Percent-encode a siteUrl for a path segment (sc-domain:x → sc-domain%3Ax)."""
+    return quote(site_url, safe="")
+
+
+def build_request(
+    method: str,
+    url: str,
+    *,
+    params: Mapping[str, str] | None = None,
+    json: Any | None = None,
+) -> dict:
+    """Pure description of an HTTP request — the dry-run payload shape."""
+    req: dict[str, Any] = {"method": method.upper(), "url": url}
+    if params:
+        req["params"] = dict(params)
+    if json is not None:
+        req["json"] = json
+    return req
+
+
+class GscClient:
+    """Async httpx client over the GSC REST endpoints."""
+
+    def __init__(
+        self,
+        credentials,
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
+        timeout: float = 60.0,
+        backoff_base: float = 0.5,
+    ):
+        self._credentials = credentials
+        self._backoff_base = backoff_base
+        self._http = httpx.AsyncClient(
+            transport=transport,
+            timeout=timeout,
+        )
+
+    async def aclose(self) -> None:
+        await self._http.aclose()
+
+    # -- core request machinery -----------------------------------------
+
+    async def _do(
+        self,
+        method: str,
+        url: str,
+        *,
+        params: Mapping[str, str] | None = None,
+        json: Any | None = None,
+    ) -> dict:
+        refreshed = False
+        attempt = 0
+        while True:
+            response = await self._http.request(
+                method,
+                url,
+                params=dict(params) if params else None,
+                json=json,
+                headers=bearer_header(self._credentials),
+            )
+            if response.status_code == 401 and not refreshed:
+                # One forced refresh, one retry (Review Focus #2).
+                refreshed = True
+                self._credentials.valid = False
+                continue
+            if response.status_code in (429, 500, 502, 503, 504) and attempt < MAX_RETRIES:
+                attempt += 1
+                await asyncio.sleep(self._backoff_base * (2 ** (attempt - 1)))
+                continue
+            if response.status_code >= 400:
+                raise GscApiError(response.status_code, response.text, method, url)
+            if not response.content:
+                return {}
+            return response.json()
+
+    # -- sites ------------------------------------------------------------
+
+    async def list_sites(self) -> dict:
+        """GET /webmasters/v3/sites"""
+        return await self._do("GET", f"{WEBMASTERS_BASE}/webmasters/v3/sites")
+
+    async def get_site(self, site_url: str) -> dict:
+        """GET /webmasters/v3/sites/{siteUrl}"""
+        return await self._do("GET", f"{WEBMASTERS_BASE}/webmasters/v3/sites/{encode_site_url(site_url)}")
+
+    async def add_site(self, site_url: str, *, dry_run: bool = False) -> dict:
+        """PUT /webmasters/v3/sites/{siteUrl}"""
+        url = f"{WEBMASTERS_BASE}/webmasters/v3/sites/{encode_site_url(site_url)}"
+        if dry_run:
+            return build_request("PUT", url)
+        return await self._do("PUT", url)
+
+    async def delete_site(self, site_url: str, *, dry_run: bool = False) -> dict:
+        """DELETE /webmasters/v3/sites/{siteUrl}"""
+        url = f"{WEBMASTERS_BASE}/webmasters/v3/sites/{encode_site_url(site_url)}"
+        if dry_run:
+            return build_request("DELETE", url)
+        return await self._do("DELETE", url)
+
+    # -- sitemaps ------------------------------------------------------------
+
+    async def list_sitemaps(self, site_url: str, sitemap_index: str | None = None) -> dict:
+        """GET /webmasters/v3/sites/{siteUrl}/sitemaps[?sitemapIndex=]"""
+        url = f"{WEBMASTERS_BASE}/webmasters/v3/sites/{encode_site_url(site_url)}/sitemaps"
+        params = {"sitemapIndex": sitemap_index} if sitemap_index else None
+        return await self._do("GET", url, params=params)
+
+    async def get_sitemap(self, site_url: str, feedpath: str) -> dict:
+        """GET /webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath}"""
+        url = (
+            f"{WEBMASTERS_BASE}/webmasters/v3/sites/{encode_site_url(site_url)}"
+            f"/sitemaps/{quote(feedpath, safe='')}"
+        )
+        return await self._do("GET", url)
+
+    async def submit_sitemap(self, site_url: str, feedpath: str, *, dry_run: bool = False) -> dict:
+        """PUT /webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath}"""
+        url = (
+            f"{WEBMASTERS_BASE}/webmasters/v3/sites/{encode_site_url(site_url)}"
+            f"/sitemaps/{quote(feedpath, safe='')}"
+        )
+        if dry_run:
+            return build_request("PUT", url)
+        return await self._do("PUT", url)
+
+    async def delete_sitemap(self, site_url: str, feedpath: str, *, dry_run: bool = False) -> dict:
+        """DELETE /webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath}"""
+        url = (
+            f"{WEBMASTERS_BASE}/webmasters/v3/sites/{encode_site_url(site_url)}"
+            f"/sitemaps/{quote(feedpath, safe='')}"
+        )
+        if dry_run:
+            return build_request("DELETE", url)
+        return await self._do("DELETE", url)
