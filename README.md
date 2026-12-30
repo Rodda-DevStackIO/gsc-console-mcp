@@ -8,6 +8,7 @@
 [![Rust](https://img.shields.io/badge/rust-1.99+-blue)](Cargo.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![MCP](https://img.shields.io/badge/MCP-stdio-green)](https://modelcontextprotocol.io)
+[![M8ven Score](https://m8ven.ai/badge/mcp/rodda-devstackio-gsc-console-mcp-w2vnm8?v=7c1345810f539d2e20de79b1c2213f11)](https://m8ven.ai/mcp/rodda-devstackio-gsc-console-mcp-w2vnm8?s=readme)
 
 Use Google Search Console from your MCP client to find search queries,
 inspect indexed URLs and check sitemaps. This local Rust server provides
